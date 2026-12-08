@@ -54,6 +54,7 @@ import {
   decodeKeyOf,
   fallsBack,
   firstAcceleration,
+  gpuDecodeFailed,
   renderNodeUsable,
 } from './vaapi-fallback.ts'
 
@@ -70,6 +71,9 @@ type Deps = {
   keepBehind?: number
   rememberStopped?: number
   presetsFile?: string
+  cpuDecodedFile?: string
+  /** A segment request that gives up after waiting this long is logged (§10.3). */
+  slowWaitMs?: number
 }
 
 type Run = {
@@ -84,6 +88,10 @@ type Run = {
   resume: (() => void) | undefined
   acceleration: Acceleration
   fallback: boolean
+  /** The run's moov came: its init exists, the GPU (or the CPU) decodes this video. */
+  wroteInit: boolean
+  /** Killed because its stderr said the GPU cannot decode the video: a fallback, not a stop. */
+  decodeFailed: boolean
   throttled: boolean
   speed: SpeedSample | undefined
 }
@@ -141,6 +149,27 @@ const savePresets = (path: string, presets: Map<string, X264Preset>): void => {
   } catch {}
 }
 
+const decodeKeysSchema = z.array(z.string())
+
+const loadDecodeKeys = (path: string): Set<string> => {
+  try {
+    const parsed = decodeKeysSchema.safeParse(JSON.parse(readFileSync(path, 'utf8')))
+    return new Set(parsed.success ? parsed.data : [])
+  } catch {
+    return new Set()
+  }
+}
+
+const saveDecodeKeys = (path: string, keys: Set<string>): void => {
+  try {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, JSON.stringify([...keys]))
+  } catch {}
+}
+
+/** What a run keeps of ffmpeg's stderr for its logs. */
+const stderrKeptChars = 2_000
+
 type Pending = { segment: number; temp: string; sink: Bun.FileSink | undefined }
 
 const hasFilter = (listing: string, name: string): boolean =>
@@ -194,6 +223,8 @@ export const createHlsSegmenter = ({
   renderNode = '/dev/dri/renderD128',
   notifier,
   presetsFile = join(transcodeDir, 'x264-presets.json'),
+  cpuDecodedFile = join(transcodeDir, 'cpu-decoded.json'),
+  slowWaitMs = 8_000,
 }: Deps): HlsSegmenter & TranscodeRunInspector => {
   const presets = loadPresets(presetsFile)
   let knownFilters = filters
@@ -203,8 +234,14 @@ export const createHlsSegmenter = ({
   }
   const sessions = new Map<string, SessionState>()
   // Codec and pixel format the GPU failed to decode but encoded once decoded on the CPU:
-  // later sessions of such a source start at gpu_encode instead of failing again.
-  const cpuDecoded = new Set<string>()
+  // later sessions of such a source start at gpu_encode instead of failing again, after a
+  // restart too (a first GPU run of such a source costs a failed ffmpeg start).
+  const cpuDecoded = loadDecodeKeys(cpuDecodedFile)
+  const rememberCpuDecoded = (key: string): void => {
+    if (cpuDecoded.has(key)) return
+    cpuDecoded.add(key)
+    saveDecodeKeys(cpuDecodedFile, cpuDecoded)
+  }
   let runCount = 0
   const stoppedIds = new Set<string>()
   const markStopped = (sessionId: string): void => {
@@ -290,9 +327,34 @@ export const createHlsSegmenter = ({
     wakeAll(state)
   }
 
+  // Reads ffmpeg's stderr as it comes, keeping its tail. A GPU-decoding run that says the GPU
+  // cannot decode its video before its init is killed at once: ffmpeg itself would read the
+  // whole input first (§10.3).
+  const readStderr = async (run: Run): Promise<string> => {
+    const decoder = new TextDecoder()
+    let tail = ''
+    try {
+      for await (const chunk of run.proc.stderr) {
+        tail = (tail + decoder.decode(chunk, { stream: true })).slice(-stderrKeptChars)
+        if (
+          run.acceleration === 'gpu' &&
+          !run.wroteInit &&
+          !run.decodeFailed &&
+          !run.killed &&
+          gpuDecodeFailed(tail)
+        ) {
+          run.decodeFailed = true
+          run.proc.kill('SIGKILL')
+        }
+      }
+      tail = (tail + decoder.decode()).slice(-stderrKeptChars)
+    } catch {}
+    return tail
+  }
+
   const consume = async (state: SessionState, run: Run): Promise<void> => {
     const { job } = state
-    const stderr = new Response(run.proc.stderr).text()
+    const stderr = readStderr(run)
     const reader = run.proc.stdout.getReader()
     const splitter = createBoxSplitter()
     const head: Uint8Array[] = []
@@ -341,12 +403,13 @@ export const createHlsSegmenter = ({
             if (box.type === 'moov') {
               video = readTracks(box.bytes).find((track) => track.handler === 'vide')
               if (video === undefined) throw new Error('no video track in moov')
+              run.wroteInit = true
               const init = fileFor(state, 'init')
               if (!existsSync(init)) await writeAtomically(init, head)
               if (run.acceleration !== 'software') {
                 notifier?.resolve({ kind: 'playback/hw_accel_failed', key: 'vaapi' })
               }
-              if (run.acceleration === 'gpu_encode') cpuDecoded.add(decodeKeyOf(job.video))
+              if (run.acceleration === 'gpu_encode') rememberCpuDecoded(decodeKeyOf(job.video))
               wakeAll(state)
             }
           }
@@ -363,7 +426,7 @@ export const createHlsSegmenter = ({
         run.fallback = true
         const next = afterEarlyFailure(run.acceleration)
         state.acceleration = next
-        const tail = (await stderr).slice(-2000)
+        const tail = await stderr
         if (next === 'software') vaapiFailed(job, 'ffmpeg_failed', tail)
         else {
           logger.info('the GPU cannot decode this source, decoding it on the CPU', {
@@ -371,6 +434,7 @@ export const createHlsSegmenter = ({
             sessionId: job.sessionId,
             codec: job.video.codec,
             pixelFormat: job.video.pixelFormat,
+            cutShort: run.decodeFailed,
             stderr: tail,
           })
         }
@@ -380,7 +444,7 @@ export const createHlsSegmenter = ({
           code: 'playback/stream_failed',
           sessionId: job.sessionId,
           exitCode: code,
-          stderr: (await stderr).slice(-2000),
+          stderr: await stderr,
         })
       }
     } catch (cause) {
@@ -536,6 +600,8 @@ export const createHlsSegmenter = ({
         resume: undefined,
         acceleration,
         fallback: false,
+        wroteInit: false,
+        decodeFailed: false,
         throttled: false,
         speed:
           preset === undefined
@@ -594,6 +660,27 @@ export const createHlsSegmenter = ({
   const failed = (message: string, context: Record<string, unknown>): SegmentError =>
     appError('playback/stream_failed', message, { context })
 
+  // A request that waited long and got nothing: the player gives up on such a session, and
+  // nothing else in the logs says so (§10.3).
+  const gaveUp = (
+    state: SessionState,
+    which: number | 'init',
+    waitedMs: number,
+    aborted: boolean,
+  ): void => {
+    if (waitedMs < slowWaitMs) return
+    const run = state.run
+    logger.warn('HLS segment not ready in time', {
+      code: 'playback/segment_timeout',
+      sessionId: state.job.sessionId,
+      segment: which,
+      waitedMs,
+      aborted,
+      running: run !== undefined && !run.finished,
+      ...(run === undefined ? {} : { acceleration: run.acceleration, producing: run.producing }),
+    })
+  }
+
   const neverProduced = (job: HlsJob, which: number | 'init'): SegmentError =>
     appError('playback/segment_not_found', 'ffmpeg ended without producing the segment', {
       context: { sessionId: job.sessionId, segment: which },
@@ -617,7 +704,8 @@ export const createHlsSegmenter = ({
         state.lastRequested = which
         state.run?.resume?.()
       }
-      const deadline = Date.now() + waitTimeoutMs
+      const askedAt = Date.now()
+      const deadline = askedAt + waitTimeoutMs
       let started: Run | undefined
       for (;;) {
         if (existsSync(target)) return ok(target)
@@ -625,6 +713,7 @@ export const createHlsSegmenter = ({
           return err(failed('playback session stopped', { sessionId: job.sessionId }))
         }
         if (signal?.aborted === true) {
+          gaveUp(state, which, Date.now() - askedAt, true)
           return err(
             appError('playback/segment_timeout', 'segment request aborted', {
               context: { sessionId: job.sessionId, segment: which },
@@ -660,6 +749,7 @@ export const createHlsSegmenter = ({
         }
         const remaining = deadline - Date.now()
         if (remaining <= 0) {
+          gaveUp(state, which, Date.now() - askedAt, false)
           return err(
             appError('playback/segment_timeout', 'segment not ready in time', {
               context: { sessionId: job.sessionId, segment: which },

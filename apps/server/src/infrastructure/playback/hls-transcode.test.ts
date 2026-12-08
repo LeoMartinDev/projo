@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { type BitmapCue, writePgs } from '../../../test/support/bitmap-subtitles.ts'
@@ -562,5 +562,105 @@ describe.skipIf(!hasFfmpeg())('VAAPI fallback to software (real ffmpeg, no GPU, 
     expect(
       world.lines.filter((line) => line.fields['code'] === 'playback/hw_decode_unsupported'),
     ).toEqual([expect.objectContaining({ level: 'info' })])
+  })
+
+  // Stands for an ffmpeg on a GPU without AV1 decoding over a slow disk: VAAPI decoding fails at
+  // once, then ffmpeg reads the whole input before exiting (here: never).
+  const gpuDecodingHangs = (): string => {
+    const script = join(media.path, 'ffmpeg-gpu-decoding-hangs')
+    writeFileSync(
+      script,
+      [
+        '#!/bin/sh',
+        'case " $* " in',
+        '  *" -hwaccel vaapi "*)',
+        '    echo "[av1 @ 0x1] Failed setup for format vaapi: hwaccel initialisation returned error." >&2',
+        '    exec sleep 300 ;;',
+        'esac',
+        'exec ffmpeg "$@"',
+        '',
+      ].join('\n'),
+    )
+    chmodSync(script, 0o755)
+    return script
+  }
+
+  test('a GPU run whose stderr says the GPU cannot decode is stopped at once, not at the end of the file', async () => {
+    const world = vaapiWorld()
+    const fakeNode = join(media.path, 'fake-render-node')
+    writeFileSync(fakeNode, '')
+    const job = { ...(await jobFor('v-hangs', files['h264'] ?? '')), hwAccel: 'vaapi' as const }
+    const { segmenter, dir } = newSegmenter({
+      logger: world.logger,
+      notifier: world.notifier,
+      renderNode: fakeNode,
+      ffmpegBinary: gpuDecodingHangs(),
+      waitTimeoutMs: 15_000,
+    })
+    const startedAt = Date.now()
+    const init = unwrap(await segmenter.segment(job, 'init'))
+    const zero = unwrap(await segmenter.segment(job, 0))
+    expect(Date.now() - startedAt).toBeLessThan(10_000)
+    expect(await decodesCleanly(glue(dir, 'cut-short.mp4', [init, zero]))).toBe(true)
+    const runs = world.lines.filter((line) => line.message === 'ffmpeg HLS run started')
+    expect(runs.map((line) => line.fields['acceleration'])).toEqual([
+      'gpu',
+      'gpu_encode',
+      'software',
+    ])
+    expect(
+      world.lines.filter((line) => line.fields['code'] === 'playback/hw_decode_unsupported'),
+    ).toEqual([expect.objectContaining({ fields: expect.objectContaining({ cutShort: true }) })])
+  }, 20_000)
+
+  test('the codecs seen to need CPU decoding are remembered across restarts', async () => {
+    const world = vaapiWorld()
+    const fakeNode = join(media.path, 'fake-render-node')
+    writeFileSync(fakeNode, '')
+    const remembered = join(media.path, 'cpu-decoded.json')
+    writeFileSync(remembered, JSON.stringify(['h264:unknown']))
+    const job = { ...(await jobFor('v-known', files['h264'] ?? '')), hwAccel: 'vaapi' as const }
+    const { segmenter } = newSegmenter({
+      logger: world.logger,
+      notifier: world.notifier,
+      renderNode: fakeNode,
+      cpuDecodedFile: remembered,
+    })
+    unwrap(await segmenter.segment(job, 'init'))
+    const runs = world.lines.filter((line) => line.message === 'ffmpeg HLS run started')
+    expect(runs[0]?.fields['acceleration']).toBe('gpu_encode')
+  })
+
+  test('a segment request that waited long for nothing is logged', async () => {
+    const world = vaapiWorld()
+    const fakeNode = join(media.path, 'fake-render-node')
+    writeFileSync(fakeNode, '')
+    const hangs = join(media.path, 'ffmpeg-hangs')
+    writeFileSync(hangs, '#!/bin/sh\nexec sleep 300\n')
+    chmodSync(hangs, 0o755)
+    const job = await jobFor('v-slow', files['h264'] ?? '')
+    const { segmenter } = newSegmenter({
+      logger: world.logger,
+      ffmpegBinary: hangs,
+      filters: { zscale: false, tonemap: false },
+      waitTimeoutMs: 400,
+      slowWaitMs: 200,
+    })
+    const answer = await segmenter.segment(job, 'init')
+    expect(answer).toMatchObject({ ok: false, error: { code: 'playback/segment_timeout' } })
+    expect(
+      world.lines.filter((line) => line.fields['code'] === 'playback/segment_timeout'),
+    ).toEqual([
+      expect.objectContaining({
+        level: 'warn',
+        fields: expect.objectContaining({
+          sessionId: 'v-slow',
+          segment: 'init',
+          aborted: false,
+          running: true,
+          acceleration: 'software',
+        }),
+      }),
+    ])
   })
 })

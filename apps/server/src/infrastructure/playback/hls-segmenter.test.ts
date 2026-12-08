@@ -9,7 +9,12 @@ import { planFixedSegments, segmentFileName } from '../../core/playback/hls-play
 import type { HlsJob, HlsSegmenter } from '../../core/playback/ports.ts'
 import { createFfprobe } from './ffprobe.ts'
 import { createHlsSegmenter, nextPreset, presetKey, wantsVaapi } from './hls-segmenter.ts'
-import { afterEarlyFailure, fallsBack, firstAcceleration } from './vaapi-fallback.ts'
+import {
+  afterEarlyFailure,
+  fallsBack,
+  firstAcceleration,
+  gpuDecodeFailed,
+} from './vaapi-fallback.ts'
 
 const media = createTempDir('projo-segmenter-media-')
 const files: Record<string, string> = {}
@@ -312,5 +317,25 @@ describe('VAAPI decision (§10.3)', () => {
     expect(fallsBack({ ...failed, acceleration: 'software' })).toBe(false)
     expect(afterEarlyFailure('gpu')).toBe('gpu_encode')
     expect(afterEarlyFailure('gpu_encode')).toBe('software')
+  })
+
+  test('what ffmpeg says when the GPU cannot decode a video', () => {
+    expect(
+      gpuDecodeFailed(
+        '[av1 @ 0x55f170019240] Failed setup for format vaapi: hwaccel initialisation returned error.\n',
+      ),
+    ).toBe(true)
+    expect(
+      gpuDecodeFailed(
+        "[av1 @ 0x55f170019240] Your platform doesn't support hardware accelerated AV1 decoding.\n",
+      ),
+    ).toBe(true)
+    expect(gpuDecodeFailed('[av1 @ 0x55f170019240] No support for codec av1 profile 0.\n')).toBe(
+      true,
+    )
+    expect(gpuDecodeFailed("Input #0, matroska,webm, from 'a.mkv':\n")).toBe(false)
+    expect(gpuDecodeFailed('[h264 @ 0x1] Error submitting packet to decoder: Invalid data\n')).toBe(
+      false,
+    )
   })
 })

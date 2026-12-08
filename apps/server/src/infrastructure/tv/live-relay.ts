@@ -10,6 +10,7 @@ import {
   type LiveRunExit,
   type LiveStreamKey,
 } from '../../core/tv/live.ts'
+import { gpuDecodeFailed } from '../playback/vaapi-fallback.ts'
 import { createCompatAccelerations } from './compat-accelerations.ts'
 import { createMaskedTail, liveCompatArgs, liveRelayArgs } from './live-args.ts'
 
@@ -29,11 +30,15 @@ const remove = (path: string): void => {
 const readMaskedTail = async (
   stream: ReadableStream<Uint8Array>,
   secrets: readonly string[],
+  watch?: (tail: string) => void,
 ): Promise<string> => {
   const decoder = new TextDecoder()
   const tail = createMaskedTail(secrets, stderrKeptChars)
   try {
-    for await (const chunk of stream) tail.push(decoder.decode(chunk, { stream: true }))
+    for await (const chunk of stream) {
+      tail.push(decoder.decode(chunk, { stream: true }))
+      watch?.(tail.text())
+    }
     tail.push(decoder.decode())
   } catch {}
   return tail.text()
@@ -80,6 +85,7 @@ export const createLiveRelay = ({
     args: string[],
     stdin: 'ignore' | 'pipe',
     secrets: readonly string[] = [],
+    watch?: (tail: string, kill: () => void) => void,
   ):
     | { proc: Bun.Subprocess<'ignore' | 'pipe', 'ignore', 'pipe'>; exited: Promise<LiveRunExit> }
     | undefined => {
@@ -91,7 +97,16 @@ export const createLiveRelay = ({
       logger.error('cannot start ffmpeg for a live stream', { channelId, error: cause })
       return undefined
     }
-    const stderr = readMaskedTail(proc.stderr, secrets)
+    const kill = () => {
+      try {
+        proc.kill('SIGKILL')
+      } catch {}
+    }
+    const stderr = readMaskedTail(
+      proc.stderr,
+      secrets,
+      watch === undefined ? undefined : (tail) => watch(tail, kill),
+    )
     const exited = (async (): Promise<LiveRunExit> => {
       const exitCode = await proc.exited
       return { exitCode, errorLines: await stderr }
@@ -128,11 +143,23 @@ export const createLiveRelay = ({
       const dir = dirOf({ channelId: spec.channelId, rendition: 'compat' })
       const copyDir = dirOf({ channelId: spec.channelId, rendition: 'copy' })
       const acceleration = accelerations.of(spec)
+      const init = `${dir}/init-${spec.run}.mp4`
+      let killed = false
+      let cutShort = false
+      // A GPU-decoding run whose stderr says the GPU cannot decode the video never exits by
+      // itself (its input never ends): killed before its init, it steps the stream down (§10.3).
+      const watchDecoding = (tail: string, kill: () => void): void => {
+        if (cutShort || killed || !gpuDecodeFailed(tail) || existsSync(init)) return
+        cutShort = true
+        kill()
+      }
       const spawned = spawn(
         spec.channelId,
         dir,
         liveCompatArgs({ spec, dir, acceleration, renderNode }),
         'pipe',
+        [],
+        acceleration === 'gpu' ? watchDecoding : undefined,
       )
       if (spawned === undefined) {
         return {
@@ -142,7 +169,6 @@ export const createLiveRelay = ({
         }
       }
       const { proc, exited } = spawned
-      let killed = false
       let gone = false
       void exited.then(() => {
         gone = true
@@ -179,7 +205,7 @@ export const createLiveRelay = ({
         accelerations.after(spec, acceleration, {
           ...exit,
           killed,
-          initExists: existsSync(`${dir}/init-${spec.run}.mp4`),
+          initExists: existsSync(init),
         })
         return exit
       })

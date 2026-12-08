@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 
 import { createTempDir } from '../../../test/support/database.ts'
 import { createCapturingLogger } from '../../../test/support/logger.ts'
@@ -133,6 +133,43 @@ describe.skipIf(!hasFfmpeg())('live relay: compat runs with real ffmpeg (§29.4)
       world.lines.filter((line) => line.fields['code'] === 'playback/hw_decode_unsupported'),
     ).toHaveLength(2)
   }, 60_000)
+
+  test('a GPU run that says the GPU cannot decode is stopped before its init and steps down', async () => {
+    const world = vaapiWorld()
+    const fakeNode = `${root}/fake-render-node`
+    writeFileSync(fakeNode, '')
+    // An ffmpeg on a GPU without that decoder: it says so, then keeps reading its endless input.
+    const script = `${root}/ffmpeg-gpu-decoding-hangs`
+    writeFileSync(
+      script,
+      [
+        '#!/bin/sh',
+        'case " $* " in',
+        '  *" -hwaccel vaapi "*)',
+        '    echo "[av1 @ 0x1] Failed setup for format vaapi: hwaccel initialisation returned error." >&2',
+        '    exec sleep 300 ;;',
+        'esac',
+        'exec ffmpeg "$@"',
+        '',
+      ].join('\n'),
+    )
+    chmodSync(script, 0o755)
+    const relay = createLiveRelay({
+      liveDir: `${root}/live`,
+      logger: world.logger,
+      ffmpegBinary: script,
+      hwAccel: () => 'vaapi',
+      renderNode: fakeNode,
+      notifier: world.notifier,
+    })
+    const startedAt = Date.now()
+    expect((await relay.startCompat(spec(1)).exited).exitCode).not.toBe(0)
+    expect(Date.now() - startedAt).toBeLessThan(10_000)
+    expect(
+      world.lines.filter((line) => line.fields['code'] === 'playback/hw_decode_unsupported'),
+    ).toEqual([expect.objectContaining({ level: 'info' })])
+    relay.removeStream({ channelId: 'a', rendition: 'compat' })
+  }, 20_000)
 
   test('the backlog counts segments fed that ffmpeg has not taken; a missing one is a warning', async () => {
     const { logger, lines } = createCapturingLogger()

@@ -44,3 +44,15 @@ export const renderNodeUsable = (path: string): boolean => {
     return false
   }
 }
+
+/**
+ * What libavcodec writes when the GPU cannot decode a video (§10.3): the hwaccel setup failed
+ * for VAAPI, or the decoder has no hardware path for that codec or profile. ffmpeg does not exit
+ * on it: it counts every packet as a decoding error and reads the whole input before failing
+ * ("Decode error rate … exceeds maximum"), which over a slow disk takes longer than any player
+ * waits. A GPU run whose stderr says so before its init is killed at once and steps down.
+ */
+const gpuDecodeFailure =
+  /Failed setup for format vaapi|doesn't support hardware accelerated|No support for codec \S+ profile/
+
+export const gpuDecodeFailed = (stderr: string): boolean => gpuDecodeFailure.test(stderr)
