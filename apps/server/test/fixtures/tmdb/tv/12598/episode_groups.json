@@ -1,0 +1,41 @@
+{
+  "id": 12598,
+  "results": [
+    {
+      "description": "",
+      "episode_count": 29,
+      "group_count": 3,
+      "id": "5b1c7e2a0e0a26404b02a1d3",
+      "name": "DVD",
+      "network": null,
+      "type": 3
+    },
+    {
+      "description": "Ordre de production",
+      "episode_count": 24,
+      "group_count": 2,
+      "id": "5b1c7f4cc3a3684d1f02b7e8",
+      "name": "Production",
+      "network": null,
+      "type": 6
+    },
+    {
+      "description": "",
+      "episode_count": 24,
+      "group_count": 1,
+      "id": "5b1c7d10925141281a02c0f2",
+      "name": "Absolute",
+      "network": null,
+      "type": 2
+    },
+    {
+      "description": "",
+      "episode_count": 24,
+      "group_count": 4,
+      "id": "5b1c80b2c3a368533a02d2c4",
+      "name": "Arcs",
+      "network": null,
+      "type": 5
+    }
+  ]
+}

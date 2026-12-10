@@ -1046,3 +1046,130 @@ describe('without a TMDB key, then with one (§9.1)', () => {
     expect(invalid.status).toBe(400)
   })
 })
+
+describe('season split differently from TMDB: episode groups (§8.2, §9.2)', () => {
+  const release = 'Black.Lagoon.Integral.2006.MULTI.VFF.1080p.BluRay.OPUS.2.0.AV1-Alita'
+  const vampires = "Black Lagoon.S02E01.L'avenement.des.jumeaux.vampires.mkv"
+  type EpisodeRow = {
+    tmdb_id?: number
+    title: string
+    season_number?: number
+    episode_number?: number
+    parent_id?: string
+  }
+  const episodeOf = (pathEnd: string) => {
+    const [itemId] = linksOf(sourceRow(pathEnd)?.id ?? '')
+    return world.query<EpisodeRow>(
+      'SELECT tmdb_id, title, season_number, episode_number, parent_id FROM items WHERE id = ?',
+      itemId ?? '',
+    )[0]
+  }
+  const groupCalls = () =>
+    world.tmdb.requests
+      .filter((r) => r.path.includes('episode_group'))
+      .map((r) => r.path)
+      .toSorted()
+
+  test('a release splitting the one TMDB season in two: S02E01 is TMDB S01E13', async () => {
+    await world.setKey()
+    place(`${release}/Black Lagoon.S01E05.Mourir.riche.mkv`)
+    place(`${release}/${vampires}`)
+    place(`${release}/Black Lagoon.S02E03-E04.mkv`)
+    place(`${release}/Black Lagoon.S02E11.mkv`)
+    place(`${release}/Black Lagoon.S03E01.mkv`)
+    const library = await createLibrary()
+    await settle()
+
+    expect(sourceRow(vampires)?.match_state).toBe('matched')
+    const e13 = episodeOf(vampires)
+    expect(e13).toMatchObject({
+      tmdb_id: 900013,
+      title: "L'avènement des jumeaux vampires",
+      season_number: 1,
+      episode_number: 13,
+    })
+    const season = items().find((row) => row.id === e13?.parent_id)
+    expect(season).toMatchObject({ kind: 'season', tmdb_id: 36000 })
+    expect(episodeOf('S01E05.Mourir.riche.mkv')).toMatchObject({ episode_number: 5 })
+    const span = linksOf(sourceRow('S02E03-E04.mkv')?.id ?? '')
+    expect(
+      items()
+        .filter((row) => span.includes(row.id))
+        .map((row) => row.tmdb_id)
+        .toSorted(),
+    ).toEqual([900015, 900016])
+    // DVD puts S01E23 at S02E11, production S01E24: no agreement. No season 3 anywhere.
+    for (const file of ['S02E11.mkv', 'S03E01.mkv']) {
+      expect(sourceRow(file)).toMatchObject({
+        match_state: 'needs_review',
+        review_reason: 'episode_not_found',
+      })
+    }
+    expect(items().filter((row) => row.kind === 'series' && row.tmdb_id === 12598)).toHaveLength(1)
+    // Listed once for the scan; absolute and story-arc orderings never read.
+    expect(groupCalls()).toEqual([
+      'tv/12598/episode_groups',
+      'tv/episode_group/5b1c7e2a0e0a26404b02a1d3',
+      'tv/episode_group/5b1c7f4cc3a3684d1f02b7e8',
+    ])
+    expect(world.query('SELECT * FROM jobs WHERE state = ?', 'failed')).toEqual([])
+
+    // Neither a refresh of the show nor a full scan moves the file.
+    const seriesId = items().find((row) => row.kind === 'series')?.id
+    world.clock.advance(2 * 60 * 60_000)
+    const refresh = await world.request(`/items/${seriesId}/refresh`, { method: 'POST' })
+    expect(refresh.status).toBe(202)
+    await world.runJobs(['refresh_metadata'])
+    await fullScan(library.id)
+    await settle()
+    expect(sourceRow(vampires)?.match_state).toBe('matched')
+    expect(episodeOf(vampires)).toMatchObject({ tmdb_id: 900013, episode_number: 13 })
+  })
+
+  test('"It\'s an episode of…" keeping the name\'s numbers maps them; typed ones do not', async () => {
+    await world.setKey()
+    place('Lagune Noire/Season 2/Lagune Noire.S02E01.mkv')
+    place('Lagune Noire/Season 2/Lagune Noire.S02E02.mkv')
+    place('Divers/Lagune Noire.S02E05.mkv')
+    const library = await createLibrary('series')
+    await settle()
+    const e01 = sourceRow('Lagune Noire.S02E01.mkv')
+    const e02 = sourceRow('Lagune Noire.S02E02.mkv')
+    expect(e01?.review_reason).toBe('no_match')
+
+    const assigned = await world.request(`/sources/${e01?.id}/assign`, {
+      method: 'POST',
+      json: { kind: 'episode', seriesTmdbId: 12598, seasonNumber: 2, episodeNumber: 1 },
+    })
+    expect(assigned.status).toBe(200)
+    const body = (await assigned.json()) as AssignResponse
+    expect(body.sourceIds.toSorted()).toEqual([e01?.id ?? '', e02?.id ?? ''].toSorted())
+    expect(episodeOf('Lagune Noire.S02E01.mkv')).toMatchObject({ tmdb_id: 900013 })
+    expect(episodeOf('Lagune Noire.S02E02.mkv')).toMatchObject({ tmdb_id: 900014 })
+    // The correction remembers where the file went in TMDB's numbering.
+    expect(
+      world.query(
+        'SELECT season_number, episode_number FROM manual_matches ORDER BY episode_number',
+      ),
+    ).toEqual([
+      { season_number: 1, episode_number: 13 },
+      { season_number: 1, episode_number: 14 },
+    ])
+
+    const typed = await world.request(`/sources/${sourceRow('S02E05.mkv')?.id}/assign`, {
+      method: 'POST',
+      json: { kind: 'episode', seriesTmdbId: 12598, seasonNumber: 2, episodeNumber: 6 },
+    })
+    expect(typed.status).toBe(422)
+
+    // Hidden then shown again: the remembered correction applies, straight to S01E13.
+    await world.request(`/sources/${e01?.id}/reject`, { method: 'POST' })
+    await world.request(`/sources/${e01?.id}/restore`, { method: 'POST' })
+    await world.runJobs(['probe_source'])
+    await world.runJobs(['match_source'])
+    expect(sourceRow('Lagune Noire.S02E01.mkv')?.match_state).toBe('manual')
+    expect(episodeOf('Lagune Noire.S02E01.mkv')).toMatchObject({ tmdb_id: 900013 })
+    await fullScan(library.id)
+    expect(episodeOf('Lagune Noire.S02E02.mkv')).toMatchObject({ tmdb_id: 900014 })
+  })
+})

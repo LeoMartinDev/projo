@@ -203,6 +203,85 @@ describe('TMDB client (§9.1)', () => {
     expect('stillPath' in (season.value.episodes[4] ?? {})).toBe(false)
   })
 
+  test('episode groups: listed and read, kept in the database cache like a season', async () => {
+    const rows = new Map<string, { payload: unknown; fetchedAt: Date }>()
+    const store: TmdbResponseStore = {
+      get: (key) => rows.get(key),
+      put: ({ key, payload, fetchedAt }) => void rows.set(key, { payload, fetchedAt }),
+    }
+    const tmdb = client({ responseStore: store })
+    const listed = await tmdb.episodeGroups({ seriesTmdbId: 12598, maxAgeMs: 3_600_000 })
+    expect(listed.ok && listed.value.map(({ id, type }) => ({ id, type }))).toEqual([
+      { id: '5b1c7e2a0e0a26404b02a1d3', type: 3 },
+      { id: '5b1c7f4cc3a3684d1f02b7e8', type: 6 },
+      { id: '5b1c7d10925141281a02c0f2', type: 2 },
+      { id: '5b1c80b2c3a368533a02d2c4', type: 5 },
+    ])
+    const dvd = await tmdb.episodeGroup({
+      groupId: '5b1c7e2a0e0a26404b02a1d3',
+      maxAgeMs: 3_600_000,
+    })
+    expect(dvd.ok && dvd.value.groups.map((group) => group.order)).toEqual([2, 0, 1])
+    expect(dvd.ok && dvd.value.groups[0]?.episodes[0]).toEqual({
+      seasonNumber: 1,
+      episodeNumber: 13,
+      order: 0,
+    })
+    await tmdb.episodeGroups({ seriesTmdbId: 12598, maxAgeMs: 3_600_000 })
+    await tmdb.episodeGroup({ groupId: '5b1c7e2a0e0a26404b02a1d3', maxAgeMs: 3_600_000 })
+    expect(server.callsTo('tv/12598/episode_groups')).toHaveLength(1)
+    expect(server.callsTo('tv/episode_group/5b1c7e2a0e0a26404b02a1d3')).toHaveLength(1)
+    expect([...rows.keys()].toSorted()).toEqual([
+      'tv/12598/episode_groups',
+      'tv/episode_group/5b1c7e2a0e0a26404b02a1d3',
+    ])
+    expect(await client().episodeGroup({ groupId: 'deadbeef' })).toMatchObject({
+      ok: false,
+      error: { code: 'metadata/tmdb_not_found' },
+    })
+  })
+
+  test('episode groups: entries TMDB left incomplete are dropped, not the answer', async () => {
+    // TMDB's own nulls, as sent.
+    const body = JSON.stringify({
+      id: 'g1',
+      type: 3,
+      name: JSON.parse('null'),
+      groups: [
+        {
+          name: 'Season 1',
+          order: JSON.parse('null'),
+          episodes: [
+            { season_number: 1, episode_number: 2, order: 1 },
+            { season_number: JSON.parse('null'), episode_number: 9, order: 0 },
+            { season_number: 1, episode_number: 1 },
+          ],
+        },
+        'nonsense',
+      ],
+    })
+    const tmdb = client({
+      fetch: async () => new Response(body, { headers: { 'content-type': 'application/json' } }),
+    })
+    expect(await tmdb.episodeGroup({ groupId: 'g1' })).toEqual({
+      ok: true,
+      value: {
+        id: 'g1',
+        type: 3,
+        groups: [
+          {
+            order: 0,
+            name: 'Season 1',
+            episodes: [
+              { seasonNumber: 1, episodeNumber: 2, order: 1 },
+              { seasonNumber: 1, episodeNumber: 1, order: 1 },
+            ],
+          },
+        ],
+      },
+    })
+  })
+
   test('validateKey checks a given key, not the stored one', async () => {
     const tmdb = client({ apiKey: () => undefined })
     expect((await tmdb.validateKey(TEST_TMDB_KEY)).ok).toBe(true)

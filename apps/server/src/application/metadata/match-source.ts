@@ -180,7 +180,12 @@ export const matchSourceFactory = ({
       language,
       ratingCountry: library.ratingCountry,
     })
-    log.info('source identified', { itemIds: applied.itemIds, manual: remembered !== undefined })
+    const remapped = resolution.value.kind === 'episodes' ? resolution.value.remapped : undefined
+    log.info('source identified', {
+      itemIds: applied.itemIds,
+      manual: remembered !== undefined,
+      ...(remapped === undefined ? {} : { episodeGroup: remapped }),
+    })
     return ok(remembered === undefined ? 'matched' : 'manual')
   }
 }

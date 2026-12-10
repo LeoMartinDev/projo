@@ -60,6 +60,15 @@ export type Prepared =
 
 export type PreparedMatch = Extract<Prepared, { kind: 'matched' }>
 
+/**
+ * Where the file lands in TMDB's numbering: the numbers asked, or the regular position they were
+ * mapped to through the show's episode groups (§9.2), which is what a correction remembers.
+ */
+const linkedAt = (prepared: PreparedMatch) =>
+  prepared.resolution.kind === 'episodes'
+    ? (prepared.resolution.remapped ?? prepared.at)
+    : prepared.at
+
 /** Resolves an assignment on TMDB, in the file's library context, without writing anything. */
 export const prepareAssignmentFactory =
   ({
@@ -145,7 +154,8 @@ export const commitAssignmentFactory =
     clock: Clock
   }) =>
   (prepared: PreparedMatch, accountId: string) => {
-    const { source, tmdbId, at } = prepared
+    const { source, tmdbId } = prepared
+    const at = linkedAt(prepared)
     manualMatches.save({
       libraryId: source.libraryId,
       relativePath: source.relativePath,
@@ -195,7 +205,7 @@ export const planOf = (prepared: PreparedMatch): PlannedIdentification => {
     kind: 'episode',
     tmdbId,
     title: resolution.series.title,
-    ...(prepared.at ?? {}),
+    ...(linkedAt(prepared) ?? {}),
     ...(first?.name === undefined ? {} : { episodeTitle: first.name }),
   }
 }

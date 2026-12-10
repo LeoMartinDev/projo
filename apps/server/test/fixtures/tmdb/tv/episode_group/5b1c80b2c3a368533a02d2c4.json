@@ -1,0 +1,259 @@
+{
+  "description": "",
+  "episode_count": 24,
+  "group_count": 4,
+  "id": "5b1c80b2c3a368533a02d2c4",
+  "name": "Arcs",
+  "network": null,
+  "type": 5,
+  "groups": [
+    {
+      "id": "5b1c80c0c3a368533a02d2d0",
+      "name": "Arc 1",
+      "order": 1,
+      "locked": true,
+      "episodes": [
+        {
+          "air_date": null,
+          "episode_number": 1,
+          "id": 900001,
+          "name": "Le Black Lagoon",
+          "order": 0,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 2,
+          "id": 900002,
+          "name": "Le paradis des mangroves",
+          "order": 1,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 3,
+          "id": 900003,
+          "name": "Rasta Blasta",
+          "order": 2,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 4,
+          "id": 900004,
+          "name": "Mourir riche",
+          "order": 3,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 5,
+          "id": 900005,
+          "name": "La chasse à l'aigle",
+          "order": 4,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 6,
+          "id": 900006,
+          "name": "Cauchemar au clair de lune",
+          "order": 5,
+          "season_number": 1,
+          "show_id": 12598
+        }
+      ]
+    },
+    {
+      "id": "5b1c80c1c3a368533a02d2d0",
+      "name": "Arc 2",
+      "order": 2,
+      "locked": true,
+      "episodes": [
+        {
+          "air_date": null,
+          "episode_number": 7,
+          "id": 900007,
+          "name": "Deux chiens enragés",
+          "order": 0,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 8,
+          "id": 900008,
+          "name": "Paradis sous le feu",
+          "order": 1,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 9,
+          "id": 900009,
+          "name": "La femme de chambre",
+          "order": 2,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 10,
+          "id": 900010,
+          "name": "Chargez !",
+          "order": 3,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 11,
+          "id": 900011,
+          "name": "Guérilla dans la jungle",
+          "order": 4,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 12,
+          "id": 900012,
+          "name": "Le chant du départ",
+          "order": 5,
+          "season_number": 1,
+          "show_id": 12598
+        }
+      ]
+    },
+    {
+      "id": "5b1c80c2c3a368533a02d2d0",
+      "name": "Arc 3",
+      "order": 3,
+      "locked": true,
+      "episodes": [
+        {
+          "air_date": null,
+          "episode_number": 13,
+          "id": 900013,
+          "name": "L'avènement des jumeaux vampires",
+          "order": 0,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 14,
+          "id": 900014,
+          "name": "Un conte de fées sanglant",
+          "order": 1,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 15,
+          "id": 900015,
+          "name": "La chance sourit aux audacieux",
+          "order": 2,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 16,
+          "id": 900016,
+          "name": "Le Saint-Graal",
+          "order": 3,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 17,
+          "id": 900017,
+          "name": "Le fantôme de Roanapur",
+          "order": 4,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 18,
+          "id": 900018,
+          "name": "Les ombres de Tokyo",
+          "order": 5,
+          "season_number": 1,
+          "show_id": 12598
+        }
+      ]
+    },
+    {
+      "id": "5b1c80c3c3a368533a02d2d0",
+      "name": "Arc 4",
+      "order": 4,
+      "locked": true,
+      "episodes": [
+        {
+          "air_date": null,
+          "episode_number": 19,
+          "id": 900019,
+          "name": "Retour au pays",
+          "order": 0,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 20,
+          "id": 900020,
+          "name": "La neige de Tokyo",
+          "order": 1,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 21,
+          "id": 900021,
+          "name": "Les loups d'Hokkaido",
+          "order": 2,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 22,
+          "id": 900022,
+          "name": "L'aube grise",
+          "order": 3,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 23,
+          "id": 900023,
+          "name": "Le dernier pari",
+          "order": 4,
+          "season_number": 1,
+          "show_id": 12598
+        },
+        {
+          "air_date": null,
+          "episode_number": 24,
+          "id": 900024,
+          "name": "Fin de partie",
+          "order": 5,
+          "season_number": 1,
+          "show_id": 12598
+        }
+      ]
+    }
+  ]
+}

@@ -2,11 +2,17 @@ import { err, ok, type Result } from '@projo/shared'
 
 import type { Clock } from '../../../core/clock.ts'
 import { episodeNeedsFallback } from '../../../core/metadata/enrichment.ts'
+import {
+  type EpisodePosition,
+  isSeasonOrdering,
+  mapThroughEpisodeGroups,
+} from '../../../core/metadata/episode-groups.ts'
 import { episodeSpan } from '../../../core/metadata/linking.ts'
 import { type PickOutcome, pickBest, rankCandidates } from '../../../core/metadata/scoring.ts'
 import type {
   TmdbApi,
   TmdbEpisode,
+  TmdbEpisodeGroup,
   TmdbError,
   TmdbMovie,
   TmdbSearchHit,
@@ -28,7 +34,17 @@ export const tmdbReviewReasons: readonly TmdbReviewReason[] = [
 
 export type Resolution =
   | { kind: 'movie'; movie: TmdbMovie }
-  | { kind: 'episodes'; series: TmdbSeries; season: TmdbSeason; episodes: TmdbEpisode[] }
+  | {
+      kind: 'episodes'
+      series: TmdbSeries
+      season: TmdbSeason
+      episodes: TmdbEpisode[]
+      /**
+       * Set when the file's numbers are not TMDB's and were read through the show's episode
+       * groups (§9.2): the regular TMDB position its first episode was mapped to.
+       */
+      remapped?: EpisodePosition
+    }
   | { kind: 'review'; reason: TmdbReviewReason; candidates?: TmdbSearchHit[] }
 
 export const DETAILS_MAX_AGE_MS = 60 * 60_000
@@ -46,6 +62,22 @@ const titlePrefix = (title: string): string | undefined => {
 
 const isNotFound = (error: TmdbError): boolean => error.code === 'metadata/tmdb_not_found'
 
+/** A group TMDB cannot describe (gone, or malformed) is no ordering to trust. */
+const isUnusable = (error: TmdbError): boolean =>
+  isNotFound(error) || error.code === 'metadata/tmdb_invalid_response'
+
+/**
+ * Whether the numbers looked up are the file name's own (§9.2): automatic matching, or an
+ * admin keeping the season and episode read from the name (§7.8). Absolute numbering never is.
+ */
+const numbersFromName = (
+  parsed: ParsedName,
+  at: { seasonNumber: number; episodeNumber: number } | undefined,
+): boolean =>
+  parsed.episode !== undefined &&
+  (at === undefined ||
+    (at.seasonNumber === (parsed.season ?? 1) && at.episodeNumber === parsed.episode))
+
 /**
  * The names to match, in order (§9.2): the full name, then, only when it finds nothing, the name
  * without the complete-set markers ending it (`withoutMarkers`, §8.1).
@@ -59,6 +91,10 @@ const namesToTry = (name: string, parsed: ParsedName): readonly string[] => {
 
 export const resolveMatchFactory = ({ tmdb, clock }: Deps) => {
   const seriesCache = new Map<string, { expiresAt: number; lookup: SeriesLookup }>()
+  const orderingsCache = new Map<
+    number,
+    { expiresAt: number; orderings: Promise<Result<TmdbEpisodeGroup[], TmdbError>> }
+  >()
 
   const details = tmdbDetailsFactory({ tmdb })
 
@@ -259,6 +295,70 @@ export const resolveMatchFactory = ({ tmdb, clock }: Deps) => {
     )
   }
 
+  const loadOrderings = async (
+    seriesTmdbId: number,
+  ): Promise<Result<TmdbEpisodeGroup[], TmdbError>> => {
+    const listed = await tmdb.episodeGroups({ seriesTmdbId, maxAgeMs: DETAILS_MAX_AGE_MS })
+    if (!listed.ok) return isUnusable(listed.error) ? ok([]) : listed
+    const orderings: TmdbEpisodeGroup[] = []
+    for (const summary of listed.value.filter((group) => isSeasonOrdering(group.type))) {
+      const group = await tmdb.episodeGroup({ groupId: summary.id, maxAgeMs: DETAILS_MAX_AGE_MS })
+      if (!group.ok) {
+        if (isNotFound(group.error)) continue
+        return group.error.code === 'metadata/tmdb_invalid_response' ? ok([]) : group
+      }
+      orderings.push(group.value)
+    }
+    return ok(orderings)
+  }
+
+  /** The show's orderings that model seasons, read once per show for the whole scan. */
+  const orderingsOf = (seriesTmdbId: number): Promise<Result<TmdbEpisodeGroup[], TmdbError>> => {
+    const now = clock.now().getTime()
+    const cached = orderingsCache.get(seriesTmdbId)
+    if (cached !== undefined && cached.expiresAt > now) return cached.orderings
+    const orderings = loadOrderings(seriesTmdbId).then((loaded) => {
+      if (!loaded.ok) orderingsCache.delete(seriesTmdbId)
+      return loaded
+    })
+    orderingsCache.set(seriesTmdbId, { expiresAt: now + SERIES_CACHE_TTL_MS, orderings })
+    return orderings
+  }
+
+  /** Season split differently from TMDB (§8.2): the file's numbers read in its orderings. */
+  const throughEpisodeGroups = async (
+    series: TmdbSeries,
+    at: { seasonNumber: number; episodeNumbers: readonly number[] },
+    language: string,
+  ): Promise<Result<Resolution, TmdbError>> => {
+    const notFound: Resolution = { kind: 'review', reason: 'episode_not_found' }
+    const orderings = await orderingsOf(series.tmdbId)
+    if (!orderings.ok) return orderings
+    const mapped = mapThroughEpisodeGroups(orderings.value, at)
+    const [first] = mapped?.episodeNumbers ?? []
+    if (mapped === undefined || first === undefined) return ok(notFound)
+    const season = await seasonOf(
+      series.tmdbId,
+      mapped.seasonNumber,
+      language,
+      mapped.episodeNumbers,
+    )
+    if (!season.ok) return season
+    const known = season.value
+    if (known === undefined) return ok(notFound)
+    const episodes = mapped.episodeNumbers.flatMap((n) =>
+      known.episodes.filter((e) => e.episodeNumber === n),
+    )
+    if (episodes.length !== mapped.episodeNumbers.length) return ok(notFound)
+    return ok({
+      kind: 'episodes',
+      series,
+      season: known,
+      episodes,
+      remapped: { seasonNumber: mapped.seasonNumber, episodeNumber: first },
+    })
+  }
+
   const resolveEpisodesOf = async (
     seriesTmdbId: number,
     parsed: ParsedName,
@@ -286,11 +386,15 @@ export const resolveMatchFactory = ({ tmdb, clock }: Deps) => {
     }
     const season = await seasonOf(seriesTmdbId, seasonNumber, language, numbers)
     if (!season.ok) return season
-    if (season.value === undefined) return ok({ kind: 'review', reason: 'episode_not_found' })
     const known = season.value
-    const episodes = numbers.flatMap((n) => known.episodes.filter((e) => e.episodeNumber === n))
-    if (episodes.length === 0) return ok({ kind: 'review', reason: 'episode_not_found' })
-    return ok({ kind: 'episodes', series: series.value, season: known, episodes })
+    const episodes =
+      known === undefined
+        ? []
+        : numbers.flatMap((n) => known.episodes.filter((e) => e.episodeNumber === n))
+    if (known !== undefined && episodes.length > 0)
+      return ok({ kind: 'episodes', series: series.value, season: known, episodes })
+    if (!numbersFromName(parsed, at)) return ok({ kind: 'review', reason: 'episode_not_found' })
+    return throughEpisodeGroups(series.value, { seasonNumber, episodeNumbers: numbers }, language)
   }
 
   const resolveEpisode = async (

@@ -12,7 +12,13 @@ import {
   tmdbSeason,
   tmdbSeries,
 } from '../../../../test/support/metadata-fakes.ts'
-import type { TmdbApi, TmdbMovie, TmdbSeason, TmdbSeries } from '../../../core/metadata/tmdb.ts'
+import type {
+  TmdbApi,
+  TmdbEpisodeGroup,
+  TmdbMovie,
+  TmdbSeason,
+  TmdbSeries,
+} from '../../../core/metadata/tmdb.ts'
 import type { ParsedName } from '../../../core/naming/index.ts'
 import { DETAILS_MAX_AGE_MS, resolveMatchFactory } from './resolve-match.ts'
 
@@ -606,5 +612,220 @@ describe('chosen by the admin', () => {
       tmdbEpisode(3),
     ])
     expect(world.callsTo('searchSeries')).toEqual([])
+  })
+})
+
+describe('season split differently from TMDB (episode groups, §8.2, §9.2)', () => {
+  const lagoon = tmdbSeries({
+    tmdbId: 12598,
+    title: 'Black Lagoon',
+    seasons: [
+      { seasonNumber: 0, episodeCount: 5 },
+      { seasonNumber: 1, episodeCount: 24 },
+    ],
+  })
+  const lagoonSeason = tmdbSeason({
+    tmdbId: 36000,
+    episodes: Array.from({ length: 24 }, (_, i) => tmdbEpisode(i + 1)),
+  })
+  const run = (from: number, to: number, season = 1) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({
+      seasonNumber: season,
+      episodeNumber: from + i,
+      order: i,
+    }))
+  const dvd: TmdbEpisodeGroup = {
+    id: 'dvd',
+    type: 3,
+    groups: [
+      { order: 0, episodes: run(1, 5, 0) },
+      { order: 1, episodes: run(1, 12) },
+      { order: 2, episodes: run(13, 24) },
+    ],
+  }
+  const absolute: TmdbEpisodeGroup = {
+    id: 'absolute',
+    type: 2,
+    groups: [{ order: 1, episodes: run(1, 24) }],
+  }
+  const swapped: TmdbEpisodeGroup = {
+    id: 'production',
+    type: 6,
+    groups: [
+      { order: 1, episodes: run(1, 12) },
+      { order: 2, episodes: [...run(13, 22), ...run(24, 24), ...run(23, 23)] },
+    ],
+  }
+  const summaryOf = (group: TmdbEpisodeGroup) => ({ id: group.id, type: group.type })
+
+  const lagoonWorld = (orderings: TmdbEpisodeGroup[], overrides: Partial<TmdbApi> = {}) =>
+    setup({
+      ...seriesWith(lagoon, [lagoonSeason]),
+      searchSeries: async () =>
+        ok([searchHit({ tmdbId: lagoon.tmdbId, title: 'Black Lagoon', year: 2006 })]),
+      episodeGroups: async () => ok(orderings.map(summaryOf)),
+      episodeGroup: async ({ groupId }) => {
+        const found = orderings.find((group) => group.id === groupId)
+        return found === undefined ? tmdbFailure('metadata/tmdb_not_found') : ok(found)
+      },
+      ...overrides,
+    })
+
+  const episodesOf = (resolved: Awaited<ReturnType<typeof resolveEpisode>>) =>
+    resolved.ok && resolved.value.kind === 'episodes'
+      ? resolved.value.episodes.map((e) => e.episodeNumber)
+      : resolved
+
+  test('a season TMDB lacks: the file is read in the orderings, linked to TMDB S01E13', async () => {
+    const world = lagoonWorld([dvd, absolute])
+    const resolved = await resolveEpisode(world, { series: 'Black Lagoon', season: 2, episode: 1 })
+    expect(resolved).toEqual(
+      ok({
+        kind: 'episodes',
+        series: lagoon,
+        season: lagoonSeason,
+        episodes: [tmdbEpisode(13)],
+        remapped: { seasonNumber: 1, episodeNumber: 13 },
+      }),
+    )
+    expect(world.callsTo('season').map((call) => call.seasonNumber)).toEqual([2, 1])
+    expect(world.callsTo('episodeGroups')).toEqual([
+      { seriesTmdbId: 12598, maxAgeMs: DETAILS_MAX_AGE_MS },
+    ])
+    expect(world.callsTo('episodeGroup')).toEqual([
+      { groupId: 'dvd', maxAgeMs: DETAILS_MAX_AGE_MS },
+    ])
+  })
+
+  test('an episode TMDB lacks in a season it has is read in the orderings too', async () => {
+    const world = lagoonWorld([dvd])
+    const resolved = await resolveEpisode(world, {
+      series: 'Black Lagoon',
+      season: 2,
+      episode: 3,
+      episodeEnd: 4,
+    })
+    expect(episodesOf(resolved)).toEqual([15, 16])
+    const second = await world.resolveMatch.episodes(
+      12598,
+      { series: 'Black Lagoon', season: 1, episode: 30 },
+      language,
+    )
+    expect(second).toEqual(ok({ kind: 'review', reason: 'episode_not_found' }))
+  })
+
+  test('an episode TMDB has: the orderings are never asked', async () => {
+    const world = lagoonWorld([dvd])
+    const resolved = await resolveEpisode(world, { series: 'Black Lagoon', season: 1, episode: 5 })
+    expect(episodesOf(resolved)).toEqual([5])
+    expect(world.callsTo('episodeGroups')).toEqual([])
+  })
+
+  test('the orderings of a show are read once for the whole scan', async () => {
+    const world = lagoonWorld([dvd])
+    for (const episode of [1, 2, 3]) {
+      await resolveEpisode(world, { series: 'Black Lagoon', season: 2, episode })
+    }
+    expect(world.callsTo('episodeGroups')).toHaveLength(1)
+    expect(world.callsTo('episodeGroup')).toHaveLength(1)
+  })
+
+  test('orderings disagreeing on the position: episode_not_found', async () => {
+    const world = lagoonWorld([dvd, swapped])
+    expect(await resolveEpisode(world, { series: 'Black Lagoon', season: 2, episode: 11 })).toEqual(
+      ok({ kind: 'review', reason: 'episode_not_found' }),
+    )
+    expect(
+      episodesOf(await resolveEpisode(world, { series: 'Black Lagoon', season: 2, episode: 1 })),
+    ).toEqual([13])
+  })
+
+  test('no ordering, or none with that position: episode_not_found', async () => {
+    const none = lagoonWorld([absolute])
+    expect(await resolveEpisode(none, { series: 'Black Lagoon', season: 2, episode: 1 })).toEqual(
+      ok({ kind: 'review', reason: 'episode_not_found' }),
+    )
+    expect(none.callsTo('episodeGroup')).toEqual([])
+    const short = lagoonWorld([dvd])
+    expect(await resolveEpisode(short, { series: 'Black Lagoon', season: 3, episode: 1 })).toEqual(
+      ok({ kind: 'review', reason: 'episode_not_found' }),
+    )
+  })
+
+  test('numbers typed by the admin over the name are never remapped', async () => {
+    const world = lagoonWorld([dvd])
+    const typed = await world.resolveMatch.episodes(
+      12598,
+      { series: 'Black Lagoon', season: 2, episode: 1 },
+      language,
+      { seasonNumber: 2, episodeNumber: 2 },
+    )
+    expect(typed).toEqual(ok({ kind: 'review', reason: 'episode_not_found' }))
+    expect(world.callsTo('episodeGroups')).toEqual([])
+  })
+
+  test("the admin keeping the name's numbers: remapped like an automatic match", async () => {
+    const world = lagoonWorld([dvd])
+    const kept = await world.resolveMatch.episodes(
+      12598,
+      { series: 'Black Lagoon', season: 2, episode: 1 },
+      language,
+      { seasonNumber: 2, episodeNumber: 1 },
+    )
+    expect(kept.ok && kept.value.kind === 'episodes' && kept.value.remapped).toEqual({
+      seasonNumber: 1,
+      episodeNumber: 13,
+    })
+  })
+
+  test('absolute numbering is never remapped', async () => {
+    const world = lagoonWorld([dvd])
+    expect(await resolveEpisode(world, { series: 'Black Lagoon', absoluteEpisode: 30 })).toEqual(
+      ok({ kind: 'review', reason: 'episode_not_found' }),
+    )
+    expect(world.callsTo('episodeGroups')).toEqual([])
+  })
+
+  test('the orderings TMDB cannot serve right now: an error, asked again next time', async () => {
+    let down = true
+    const world = lagoonWorld([dvd], {
+      episodeGroups: async () => (down ? tmdbFailure() : ok([summaryOf(dvd)])),
+    })
+    const parsed = { series: 'Black Lagoon', season: 2, episode: 1 }
+    expect(await resolveEpisode(world, parsed)).toMatchObject({
+      ok: false,
+      error: { code: 'metadata/tmdb_unavailable' },
+    })
+    down = false
+    expect(episodesOf(await resolveEpisode(world, parsed))).toEqual([13])
+    expect(world.callsTo('episodeGroups')).toHaveLength(2)
+  })
+
+  test('a group gone is skipped; a malformed one leaves nothing to trust', async () => {
+    const gone = lagoonWorld([dvd], {
+      episodeGroups: async () => ok([{ id: 'deleted', type: 3 }, summaryOf(dvd)]),
+    })
+    const parsed = { series: 'Black Lagoon', season: 2, episode: 1 }
+    expect(episodesOf(await resolveEpisode(gone, parsed))).toEqual([13])
+    const malformed = lagoonWorld([dvd], {
+      episodeGroups: async () => ok([{ id: 'broken', type: 3 }, summaryOf(dvd)]),
+      episodeGroup: async ({ groupId }) =>
+        groupId === 'broken' ? tmdbFailure('metadata/tmdb_invalid_response') : ok(dvd),
+    })
+    expect(await resolveEpisode(malformed, parsed)).toEqual(
+      ok({ kind: 'review', reason: 'episode_not_found' }),
+    )
+  })
+
+  test('a mapped episode TMDB no longer lists: episode_not_found', async () => {
+    const world = lagoonWorld([dvd], {
+      season: async ({ seasonNumber }) =>
+        seasonNumber === 1
+          ? ok(tmdbSeason({ episodes: [tmdbEpisode(1)] }))
+          : tmdbFailure('metadata/tmdb_not_found'),
+    })
+    expect(await resolveEpisode(world, { series: 'Black Lagoon', season: 2, episode: 1 })).toEqual(
+      ok({ kind: 'review', reason: 'episode_not_found' }),
+    )
   })
 })

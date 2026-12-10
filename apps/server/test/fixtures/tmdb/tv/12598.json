@@ -1,0 +1,77 @@
+{
+  "adult": false,
+  "backdrop_path": null,
+  "created_by": [],
+  "episode_run_time": [24],
+  "first_air_date": "2006-04-09",
+  "genres": [
+    {
+      "id": 16,
+      "name": "Animation"
+    },
+    {
+      "id": 10759,
+      "name": "Action & Adventure"
+    }
+  ],
+  "id": 12598,
+  "in_production": false,
+  "languages": ["ja"],
+  "last_air_date": "2006-12-19",
+  "name": "Black Lagoon",
+  "number_of_episodes": 24,
+  "number_of_seasons": 1,
+  "origin_country": ["JP"],
+  "original_language": "ja",
+  "original_name": "ブラック・ラグーン",
+  "overview": "Rock, employé japonais pris en otage, finit par rejoindre les mercenaires qui l'ont enlevé.",
+  "popularity": 40.2,
+  "poster_path": null,
+  "seasons": [
+    {
+      "air_date": "2010-07-17",
+      "episode_count": 5,
+      "id": 36001,
+      "name": "Épisodes spéciaux",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 0,
+      "vote_average": 0
+    },
+    {
+      "air_date": "2006-04-09",
+      "episode_count": 24,
+      "id": 36000,
+      "name": "Saison 1",
+      "overview": "",
+      "poster_path": null,
+      "season_number": 1,
+      "vote_average": 8.1
+    }
+  ],
+  "status": "Ended",
+  "type": "Scripted",
+  "vote_average": 8.1,
+  "vote_count": 600,
+  "credits": {
+    "cast": [],
+    "crew": []
+  },
+  "images": {
+    "posters": [],
+    "backdrops": [],
+    "logos": []
+  },
+  "external_ids": {
+    "imdb_id": null,
+    "tvdb_id": null
+  },
+  "content_ratings": {
+    "results": [
+      {
+        "iso_3166_1": "FR",
+        "rating": "16"
+      }
+    ]
+  }
+}

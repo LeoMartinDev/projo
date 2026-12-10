@@ -4,6 +4,8 @@ import { tmdbGenres } from '../../core/metadata/genres.ts'
 import type {
   TmdbCredits,
   TmdbEpisode,
+  TmdbEpisodeGroup,
+  TmdbEpisodeGroupSummary,
   TmdbFindResult,
   TmdbImage,
   TmdbImages,
@@ -373,4 +375,75 @@ export const toSeason = (season: z.infer<typeof seasonSchema>): TmdbSeason => ({
   ...opt('airDate', season.air_date),
   ...opt('posterPath', season.poster_path),
   episodes: season.episodes.map(toEpisode),
+})
+
+/**
+ * Episode groups (alternative orderings): lenient, TMDB's community-edited data has holes. An
+ * entry without its numbers is dropped, never the whole answer; an absent `order` keeps the
+ * listed order.
+ */
+const lenientArray = <T extends z.ZodType>(item: T) =>
+  z
+    .array(z.unknown())
+    .nullish()
+    .transform((values) =>
+      (values ?? []).flatMap((value) => {
+        const parsed = item.safeParse(value)
+        return parsed.success ? [parsed.data as z.infer<T>] : []
+      }),
+    )
+
+const groupId = z.union([z.string().min(1), z.number().int().transform(String)])
+
+export const episodeGroupsSchema = z.object({
+  results: lenientArray(
+    z.object({
+      id: groupId,
+      type: z.number().int(),
+      name: text,
+      episode_count: num,
+      group_count: num,
+    }),
+  ),
+})
+
+export const toEpisodeGroups = (
+  response: z.infer<typeof episodeGroupsSchema>,
+): TmdbEpisodeGroupSummary[] =>
+  response.results.map((group) => ({
+    id: group.id,
+    type: group.type,
+    ...opt('name', group.name),
+    ...opt('episodeCount', group.episode_count),
+    ...opt('groupCount', group.group_count),
+  }))
+
+const groupEpisodeSchema = z.object({
+  season_number: z.number().int().min(0),
+  episode_number: z.number().int().min(0),
+  order: num,
+})
+
+export const episodeGroupSchema = z.object({
+  id: groupId,
+  type: z.number().int(),
+  name: text,
+  groups: lenientArray(
+    z.object({ order: num, name: text, episodes: lenientArray(groupEpisodeSchema) }),
+  ),
+})
+
+export const toEpisodeGroup = (group: z.infer<typeof episodeGroupSchema>): TmdbEpisodeGroup => ({
+  id: group.id,
+  type: group.type,
+  ...opt('name', group.name),
+  groups: group.groups.map((entry, index) => ({
+    order: entry.order ?? index,
+    ...opt('name', entry.name),
+    episodes: entry.episodes.map((episode, position) => ({
+      seasonNumber: episode.season_number,
+      episodeNumber: episode.episode_number,
+      order: episode.order ?? position,
+    })),
+  })),
 })

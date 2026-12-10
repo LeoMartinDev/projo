@@ -11,6 +11,8 @@ import { createLimiter } from '../rate-limit/concurrency-limiter.ts'
 import {
   alternativeTitlesSchema,
   configurationSchema,
+  episodeGroupSchema,
+  episodeGroupsSchema,
   findSchema,
   imagesResponseSchema,
   movieSchema,
@@ -20,6 +22,8 @@ import {
   seriesSearchSchema,
   tmdbGenreIdsOf,
   toAlternativeTitles,
+  toEpisodeGroup,
+  toEpisodeGroups,
   toFindResult,
   toImagesResponse,
   toMovie,
@@ -340,6 +344,22 @@ export const createTmdbClient = (config: TmdbClientConfig): TmdbApi => {
           storeMaxAgeMs: maxAgeMs ?? 0,
         }),
         toSeason,
+      ),
+
+    episodeGroups: async ({ seriesTmdbId, maxAgeMs }) =>
+      mapped(
+        await getJson(`tv/${seriesTmdbId}/episode_groups`, {}, episodeGroupsSchema, {
+          storeMaxAgeMs: maxAgeMs ?? 0,
+        }),
+        toEpisodeGroups,
+      ),
+
+    episodeGroup: async ({ groupId, maxAgeMs }) =>
+      mapped(
+        await getJson(`tv/episode_group/${encodeURIComponent(groupId)}`, {}, episodeGroupSchema, {
+          storeMaxAgeMs: maxAgeMs ?? 0,
+        }),
+        toEpisodeGroup,
       ),
 
     images: async ({ target, language }) =>

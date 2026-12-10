@@ -114,6 +114,30 @@ export type TmdbSeason = {
   episodes: TmdbEpisode[]
 }
 
+/**
+ * An alternative ordering of a show's episodes (TMDB "episode group"), as listed by
+ * `/tv/{id}/episode_groups`. `type`: 1 original air date, 2 absolute, 3 DVD, 4 digital,
+ * 5 story arc, 6 production, 7 TV.
+ */
+export type TmdbEpisodeGroupSummary = {
+  id: string
+  type: number
+  name?: string
+  episodeCount?: number
+  groupCount?: number
+}
+
+/** An episode of an ordering, named by its place in TMDB's regular numbering. */
+export type TmdbEpisodeGroupEpisode = { seasonNumber: number; episodeNumber: number; order: number }
+
+/** One ordering in full (`/tv/episode_group/{id}`): its groups, each a list of episodes. */
+export type TmdbEpisodeGroup = {
+  id: string
+  type: number
+  name?: string
+  groups: { order: number; name?: string; episodes: TmdbEpisodeGroupEpisode[] }[]
+}
+
 export type TmdbFindResult = { movieIds: number[]; seriesIds: number[] }
 
 export type TmdbImagesTarget =
@@ -158,6 +182,14 @@ export type TmdbApi = {
     language: string
     maxAgeMs?: number
   }) => Promise<Result<TmdbSeason, TmdbError>>
+  episodeGroups: (input: {
+    seriesTmdbId: number
+    maxAgeMs?: number
+  }) => Promise<Result<TmdbEpisodeGroupSummary[], TmdbError>>
+  episodeGroup: (input: {
+    groupId: string
+    maxAgeMs?: number
+  }) => Promise<Result<TmdbEpisodeGroup, TmdbError>>
   images: (input: {
     target: TmdbImagesTarget
     language: string

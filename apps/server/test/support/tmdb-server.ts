@@ -132,6 +132,14 @@ export const startTmdbServer = () => {
           ...(owner.images as object),
         })
       }
+      const groups = /^tv\/(\d+)\/episode_groups$/u.exec(path)
+      if (groups) {
+        return Response.json(readJson(`${path}.json`) ?? { id: Number(groups[1]), results: [] })
+      }
+      if (/^tv\/episode_group\/[0-9a-z]+$/u.test(path)) {
+        const group = readJson(`${path}.json`)
+        return group === undefined ? notFound() : Response.json(group)
+      }
       const found = /^(movie|tv)\/\d+(\/season\/\d+)?$/u.test(path)
         ? detail(path, params['language'])
         : undefined

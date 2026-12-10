@@ -301,6 +301,60 @@ describe('assigning a file (§7.8)', () => {
     nothingWritten(world)
   })
 
+  test("numbers mapped through the show's episode groups: planned and remembered as TMDB's", async () => {
+    const secondSeason = (n: number) =>
+      episodeSource(n, {
+        relativePath: `Dark/Season 2/Dark S02E0${n}.mkv`,
+        parsed: { series: 'Dark', season: 2, episode: n },
+      })
+    const local = localDark([1, 2])
+    const world = setup({
+      sources: [secondSeason(1), secondSeason(2)],
+      items: local.items.map((item) =>
+        item.kind === 'series' ? item : { ...item, seasonNumber: 2 },
+      ),
+      links: local.links,
+      episodes: async (seriesTmdbId, _parsed, _language, at) => {
+        const episodeNumber = (at?.episodeNumber ?? 0) + 12
+        return ok({
+          kind: 'episodes',
+          series: tmdbSeries({ tmdbId: seriesTmdbId }),
+          season: tmdbSeason(),
+          episodes: [tmdbEpisode(episodeNumber)],
+          remapped: { seasonNumber: 1, episodeNumber },
+        })
+      },
+    })
+    const planned = await world.assignSource({
+      sourceId: 'e1',
+      assignment: { kind: 'episode', seriesTmdbId: DARK, seasonNumber: 2, episodeNumber: 1 },
+      accountId: 'account-1',
+      dryRun: true,
+    })
+    expect(
+      planned.ok &&
+        planned.value.identified.map((p) => [p.sourceId, p.seasonNumber, p.episodeNumber]),
+    ).toEqual([
+      ['e1', 1, 13],
+      ['e2', 1, 14],
+    ])
+    await world.assignSource({
+      sourceId: 'e1',
+      assignment: { kind: 'episode', seriesTmdbId: DARK, seasonNumber: 2, episodeNumber: 1 },
+      accountId: 'account-1',
+    })
+    expect(world.resolveCalls.episodes.slice(-2).map((call) => call.at)).toEqual([
+      { seasonNumber: 2, episodeNumber: 1 },
+      { seasonNumber: 2, episodeNumber: 2 },
+    ])
+    expect(
+      world.saved.map((match) => [match.sourceId, match.seasonNumber, match.episodeNumber]),
+    ).toEqual([
+      ['e1', 1, 13],
+      ['e2', 1, 14],
+    ])
+  })
+
   test('a TMDB failure on a file taken along fails the whole assignment', async () => {
     const dark = localDark([1, 2])
     const world = setup({
