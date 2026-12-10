@@ -154,6 +154,8 @@ const PART_KEYWORD_LABEL: Readonly<Record<string, string>> = {
 const ID_TAG = /[[({]\s*(tmdbid|tmdb|imdbid|imdb|tvdbid|tvdb)\s*[-=]\s*([^\])}\s]*)\s*[\])}]/giu
 const EDITION_TAG = /\{\s*edition\s*-\s*([^}]*)\}/iu
 const LEADING_GROUP = /^\s*\[[^\]]*\]\s*/u
+/** A fansub CRC32 tag (`[E09A2263]`, `(1A9D0B93)`): never an episode number nor a title (§8.2). */
+const CRC32_TAG = /\[[\da-f]{8}\]|\([\da-f]{8}\)/giu
 const BRACKET_GROUP = /\[[^\]]*\]/gu
 
 const positiveInt = (value: string): number | undefined => {
@@ -351,7 +353,7 @@ export type PreparedName = {
 }
 
 export const prepareName = (raw: string): PreparedName => {
-  const { rest: withoutIds, ids } = extractIdTags(raw.normalize('NFC'))
+  const { rest: withoutIds, ids } = extractIdTags(raw.normalize('NFC').replace(CRC32_TAG, ' '))
   const editionTag = EDITION_TAG.exec(withoutIds) ?? undefined
   const taggedEdition = editionTag?.[1]?.trim()
   const withoutEditionTag =

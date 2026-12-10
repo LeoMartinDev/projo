@@ -639,4 +639,48 @@ describe('scanner on a messy folder (§7, §8)', () => {
         .map((job) => JSON.parse(job.payload)),
     ).toEqual([{ sourceId: source.id }])
   })
+
+  test('new naming rules turn known files now read as extras missing, hidden ones stay hidden (§8.5)', async () => {
+    const root = tmp.path
+    placeVideo(root, 'Bleach/Bleach - 01.mkv')
+    placeVideo(root, 'Bleach/Bleach - 02.mkv', otherVideo())
+    placeVideo(root, 'Bleach/Bleach - 03.mkv')
+    const library = await createLibrary([root], { hint: 'series' })
+    await world.runJobs(['scan_library'])
+    await settle()
+    const ready = sourceAt('Bleach/Bleach - 01.mkv')
+    const hidden = sourceAt('Bleach/Bleach - 02.mkv')
+    expect([ready.state, hidden.state]).toEqual(['ready', 'ready'])
+    // As left by the previous rules: a creditless ending and a file of a `BONUS` folder, the
+    // second hidden by the admin.
+    mkdirSync(join(root, 'Bleach/BONUS'))
+    renameSync(join(root, 'Bleach/Bleach - 01.mkv'), join(root, 'Bleach/Bleach - NCED 01.mkv'))
+    renameSync(join(root, 'Bleach/Bleach - 02.mkv'), join(root, 'Bleach/BONUS/Bleach - 02.mkv'))
+    const relocate = world.db.$client.query('UPDATE sources SET relative_path = ? WHERE id = ?')
+    relocate.run('Bleach/Bleach - NCED 01.mkv', ready.id)
+    relocate.run('Bleach/BONUS/Bleach - 02.mkv', hidden.id)
+    world.db.$client.query(`UPDATE sources SET state = 'rejected' WHERE id = ?`).run(hidden.id)
+
+    world.jobQueue.enqueue({
+      type: 'scan_library',
+      payload: { libraryId: library.id, kind: 'rules_update' },
+      dedupeKey: `library:${library.id}`,
+    })
+    await world.runJobs(['scan_library'])
+
+    const after = (id: string) =>
+      world.query<{ state: string; missing_since?: string; match_state: string }>(
+        'SELECT state, missing_since, match_state FROM sources WHERE id = ?',
+        id,
+      )[0]
+    // Treated like a file that left the disk (§7.5): missing, purged after 30 days.
+    expect(after(ready.id)).toEqual({
+      state: 'missing',
+      missing_since: expect.any(String),
+      match_state: 'unmatched',
+    })
+    // Still in "Hidden", never back to "To review".
+    expect(after(hidden.id)).toEqual({ state: 'rejected', match_state: 'unmatched' })
+    expect(sourceAt('Bleach/Bleach - 03.mkv').state).toBe('ready')
+  })
 })

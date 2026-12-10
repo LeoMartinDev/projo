@@ -70,6 +70,10 @@ const BONUS_DIRECTORIES: ReadonlySet<string> = new Set([
   'sample',
   'backdrops',
   'theme-music',
+  'bonus',
+  'bonuses',
+  'supplements',
+  'suppléments',
 ])
 
 const BONUS_SUFFIXES: readonly string[] = [
@@ -92,6 +96,10 @@ const BONUS_SUFFIXES: readonly string[] = [
 ]
 
 const BONUS_STEMS: ReadonlySet<string> = new Set(['trailer', 'sample'])
+
+/** Creditless opening or ending (`NCOP`, `NCED01`, `NCOP1v2`), a standalone token of the name. */
+const CREDITLESS_TOKEN = /^nc(?:op|ed)\d*(?:v\d+)?$/u
+const NAME_TOKEN_SEPARATORS = /[\s._\-()[\]{}]+/u
 
 export type IgnoreReason =
   | 'hidden'
@@ -121,11 +129,17 @@ const isExcludedName = (name: string): boolean => {
 export const isBonusDirectoryName = (name: string): boolean =>
   BONUS_DIRECTORIES.has(name.normalize('NFC').trim().toLowerCase())
 
+const isCreditlessName = (stem: string): boolean =>
+  stem.split(NAME_TOKEN_SEPARATORS).some((token) => CREDITLESS_TOKEN.test(token))
+
 export const isBonusFileName = (name: string): boolean => {
-  const stem = stemOf(name)
-    .toLowerCase()
-    .replace(/[\s._-]*\d+$/u, '')
-  return BONUS_STEMS.has(stem) || BONUS_SUFFIXES.some((suffix) => stem.endsWith(suffix))
+  const lower = stemOf(name).toLowerCase()
+  const stem = lower.replace(/[\s._-]*\d+$/u, '')
+  return (
+    BONUS_STEMS.has(stem) ||
+    BONUS_SUFFIXES.some((suffix) => stem.endsWith(suffix)) ||
+    isCreditlessName(lower)
+  )
 }
 
 const STEREO_3D_TOKENS: ReadonlySet<string> = new Set([

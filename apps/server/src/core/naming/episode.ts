@@ -21,6 +21,11 @@ export type DateHit = { readonly index: number; readonly end: number; readonly a
 
 const NOT_WORD_BEFORE = String.raw`(?<![\p{L}\d])`
 const SEP = String.raw`[\s._-]*`
+/**
+ * The end of an episode number: never inside a longer alphanumeric token (`E09` of the CRC32
+ * `E09A2263`), except a glued next episode (`S01E01E02`) or a version (`E05v2`).
+ */
+const NUMBER_END = String.raw`(?=$|[^\p{L}\d]|[ev]\d)`
 
 const CODEC_NUMBER = /^26[4-6]$/u
 const CHANNEL_LAYOUT_BEFORE = /(?<!\d)\d\.$/u
@@ -30,11 +35,11 @@ const isChannelLayoutThenCodec = (value: string, index: number, episodeDigits: s
   CODEC_NUMBER.test(episodeDigits) && CHANNEL_LAYOUT_BEFORE.test(value.slice(0, index))
 
 const EXPLICIT_PATTERNS: readonly RegExp[] = [
-  new RegExp(String.raw`${NOT_WORD_BEFORE}s(\d{1,4})${SEP}x?${SEP}e(\d{1,4})(?!\d)`, 'giu'),
-  new RegExp(String.raw`${NOT_WORD_BEFORE}(\d{1,2})x(\d{2,3})(?!\d)`, 'giu'),
-  new RegExp(String.raw`${NOT_WORD_BEFORE}se(\d{1,4})${SEP}ep(\d{1,4})(?!\d)`, 'giu'),
+  new RegExp(String.raw`${NOT_WORD_BEFORE}s(\d{1,4})${SEP}x?${SEP}e(\d{1,4})${NUMBER_END}`, 'giu'),
+  new RegExp(String.raw`${NOT_WORD_BEFORE}(\d{1,2})x(\d{2,3})${NUMBER_END}`, 'giu'),
+  new RegExp(String.raw`${NOT_WORD_BEFORE}se(\d{1,4})${SEP}ep(\d{1,4})${NUMBER_END}`, 'giu'),
   new RegExp(
-    String.raw`${NOT_WORD_BEFORE}(?:season|saison)${SEP}(\d{1,4})${SEP}(?:episode|épisode)${SEP}(\d{1,4})(?!\d)`,
+    String.raw`${NOT_WORD_BEFORE}(?:season|saison)${SEP}(\d{1,4})${SEP}(?:episode|épisode)${SEP}(\d{1,4})${NUMBER_END}`,
     'giu',
   ),
 ]
@@ -106,7 +111,7 @@ export const findExplicitEpisode = (value: string): EpisodeHit | undefined => {
 }
 
 const EPISODE_KEYWORD = new RegExp(
-  String.raw`${NOT_WORD_BEFORE}(?:(?:episode|épisode|ep)${SEP}|e)(\d{1,4})(?!\d)`,
+  String.raw`${NOT_WORD_BEFORE}(?:(?:episode|épisode|ep)${SEP}|e)(\d{1,4})${NUMBER_END}`,
   'iu',
 )
 

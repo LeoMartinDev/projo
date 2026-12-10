@@ -34,7 +34,7 @@ import type {
   ParsedName,
 } from './types'
 
-export const NAMING_RULES_VERSION = 4
+export const NAMING_RULES_VERSION = 5
 
 type Context = {
   readonly hint: LibraryHint

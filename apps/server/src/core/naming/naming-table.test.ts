@@ -768,6 +768,48 @@ describe('§8.2 Séries', () => {
         reviewReason: 'no_episode_number',
       })
     })
+
+    test('`Name 24 END` : ce qui suit le numéro sans ` - ` n’est ni le nom ni un titre', () => {
+      expect(analyze('Speed Grapher 24 END.mkv', 'series').parsed).toEqual({
+        series: 'Speed Grapher',
+        absoluteEpisode: 24,
+      })
+    })
+  })
+
+  describe('Tag CRC32', () => {
+    test.each([
+      ['Speed Grapher/[AH_&_C-A]Speed_Grapher_15_[E09A2263].avi', 15],
+      ['Speed Grapher/[AH_&_C-A]Speed_Grapher_24_END_[E11D9A84].avi', 24],
+      ['Speed Grapher/[AH_&_C-A]Speed_Grapher_16_[1A9D0B93].avi', 16],
+      ['Speed Grapher/Speed Grapher 17 (E05B12CD).avi', 17],
+    ])('jamais un motif d’épisode ni une partie du nom : %s', (path, absoluteEpisode) => {
+      expect(analyze(path, 'series').parsed).toEqual({ series: 'Speed Grapher', absoluteEpisode })
+    })
+
+    test('jamais une partie d’un titre d’épisode', () => {
+      expect(analyze('Show/Season 1/Show - 05 - The Title (A1B2C3D4).mkv').parsed).toEqual({
+        series: 'Show',
+        season: 1,
+        episode: 5,
+        episodeTitle: 'The Title',
+      })
+      expect(analyze('Show/Show S01E05 Title [E09A2263].mkv').parsed).toEqual({
+        series: 'Show',
+        season: 1,
+        episode: 5,
+        episodeTitle: 'Title',
+      })
+    })
+
+    test('un motif explicite n’est jamais pris dans un mot plus long', () => {
+      expect(analyze('Show/Show E09A2263.mkv', 'series')).toMatchObject({
+        reviewReason: 'no_episode_number',
+      })
+      expect(analyze('Show/Show S01E09A2263.mkv', 'series').parsed.episode).toBeUndefined()
+      expect(analyze('Show/Show 1x09B.mkv').classification).toBe('movie')
+      expect(analyze('Show/Show S01E05v2.mkv').parsed).toMatchObject({ season: 1, episode: 5 })
+    })
   })
 
   describe('Contexte série : bibliothèque séries ou dossier saison', () => {
@@ -1237,8 +1279,15 @@ describe('§8.5 Bonus, ignorés en v1', () => {
     'Sample',
     'Backdrops',
     'Theme-music',
+    'Bonus',
+    'Bonuses',
+    'Supplements',
+    'Suppléments',
     'EXTRAS',
     'behind the scenes',
+    'BONUS',
+    'SUPPLÉMENTS',
+    'Suppléments',
   ])('dossier %s, à n’importe quel niveau', (folder) => {
     expect(fileKind(`Film (2010)/${folder}/Making of.mkv`)).toEqual({
       kind: 'ignored',
@@ -1291,10 +1340,30 @@ describe('§8.5 Bonus, ignorés en v1', () => {
     expect(fileKind(`Film (2010)/${name}`)).toEqual({ kind: 'ignored', reason: 'bonus' })
   })
 
+  test.each([
+    '[SR-71] Bleach 001 - 167 VOSTFR [1080p][X265][10BITS]/Bleach - NCED 01 - Life is Like a Boat.mkv',
+    'Rainbow Nisha/Rainbow Nisha Rokubō no Shichinin S01 - NCOP [1080p][X265][10BITS][SR-71].mkv',
+    'My Hero Academia/NCOP The Day [85437360].mkv',
+    'Show/Show NCOP01.mkv',
+    'Show/Show_NCED2.mkv',
+    'Show/Show.NCOP1v2.mkv',
+    'Show/Show (ncop).mkv',
+    'Show/Show-NCED.mkv',
+  ])('ouverture ou fin sans générique (NCOP, NCED), où qu’elle soit : %s', (path) => {
+    expect(fileKind(path)).toEqual({ kind: 'ignored', reason: 'bonus' })
+  })
+
   test('pas un bonus', () => {
     expect(fileKind('Film (2010)/Film (2010).mkv')).toEqual({ kind: 'video' })
     expect(fileKind('The Others (2001)/The Others (2001).mkv')).toEqual({ kind: 'video' })
     expect(fileKind('Trailer Park Boys/Season 1/S01E01.mkv')).toEqual({ kind: 'video' })
+    expect(fileKind('Bonus Track (2023)/Bonus Track (2023).mkv')).toEqual({ kind: 'video' })
+    expect(fileKind('Kaamelott (Livres I a VI + Bonus)/Livre I/Pilote.mkv')).toEqual({
+      kind: 'video',
+    })
+    expect(fileKind('Show/Season 1/Show S01E05 - Advanced NCOPS Ncopter.mkv')).toEqual({
+      kind: 'video',
+    })
   })
 })
 
