@@ -62,6 +62,13 @@ beforeAll(async () => {
     durationS: 22,
     gopFrames: 120,
   })
+  files['xvid'] = await generateVideo(media.path, {
+    container: 'avi',
+    video: 'mpeg4',
+    audio: 'ac3',
+    durationS: 22,
+    gopFrames: 120,
+  })
   files['hevc10'] = await generateVideo(media.path, {
     container: 'mkv',
     video: 'hevc',
@@ -409,6 +416,32 @@ describe.skipIf(!hasFfmpeg())('transcode cut on the source keyframes (real ffmpe
     const seventh = unwrap(await segmenter.segment(job, 7))
     expect(await decodesCleanly(glue(dir, 'mid.mp4', [init, fifth, sixth, seventh]))).toBe(true)
     expectContinuous(init, [fifth, sixth, seventh], 12.5, 20)
+  })
+
+  test('an Xvid AVI with B-frames, cut on the dts of its keyframes (no pts): no hole', async () => {
+    const path = files['xvid'] ?? ''
+    const index = unwrap(await ffprobe.extract({ path, videoStreamIndex: 0 }))
+    expect(index.keyframes.length).toBeGreaterThan(2)
+    const segments = planTranscodeSegments(index.durationS, index.keyframes)
+    const job = { ...(await jobFor('k-avi', path)), segments }
+    const keyframeSegment = segments.find((s) => s.onKeyframe === true && s.startS > 0)
+    if (keyframeSegment === undefined) throw new Error('no keyframe segment')
+    const { segmenter, dir } = newSegmenter()
+    const first = unwrap(await segmenter.segment(job, keyframeSegment.index))
+    const init = unwrap(await segmenter.segment(job, 'init'))
+    expect(fragmentStarts(init, first)[0]).toBeCloseTo(keyframeSegment.startS, 3)
+    const all: string[] = []
+    for (const which of segments.map((segment) => segment.index)) {
+      all.push(
+        which === keyframeSegment.index ? first : unwrap(await segmenter.segment(job, which)),
+      )
+    }
+    for (const [i, segment] of all.entries()) {
+      expect(fragmentStarts(init, segment)[0]).toBeCloseTo(segments[i]?.startS ?? NaN, 3)
+    }
+    expect(await decodesCleanly(glue(dir, 'xvid.mp4', [init, ...all]))).toBe(true)
+    // The decoder shows an AVI's pictures one frame late (B-frame delay): the last at 22 s.
+    expectContinuous(init, all, 0, 22 + 1 / 24)
   })
 })
 

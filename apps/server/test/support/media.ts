@@ -1,8 +1,9 @@
 import { join } from 'node:path'
 
 export type TestVideo = {
-  container: 'mkv' | 'mp4'
-  video: 'h264' | 'hevc'
+  container: 'mkv' | 'mp4' | 'avi'
+  /** `mpeg4`: MPEG-4 Part 2 tagged XVID, with B-frames (an AVI then has no pts on I and P). */
+  video: 'h264' | 'hevc' | 'mpeg4'
   audio: 'aac' | 'ac3' | 'flac'
   durationS: number
   pixelFormat?: 'yuv420p' | 'yuv420p10le'
@@ -11,7 +12,14 @@ export type TestVideo = {
 
 export const audioDelayS = 0.03
 
-const encoders = { h264: 'libx264', hevc: 'libx265', aac: 'aac', ac3: 'ac3', flac: 'flac' }
+const encoders = {
+  h264: 'libx264',
+  hevc: 'libx265',
+  mpeg4: 'mpeg4',
+  aac: 'aac',
+  ac3: 'ac3',
+  flac: 'flac',
+}
 
 export const hasFfmpeg = (): boolean =>
   (Bun.which('ffmpeg') ?? '') !== '' && (Bun.which('ffprobe') ?? '') !== ''
@@ -52,8 +60,7 @@ export const generateVideo = async (dir: string, spec: TestVideo): Promise<strin
       String(spec.durationS),
       '-c:v',
       encoders[spec.video],
-      '-preset',
-      'ultrafast',
+      ...(spec.video === 'mpeg4' ? ['-vtag', 'XVID'] : ['-preset', 'ultrafast']),
       '-g',
       String(gop),
       '-bf',

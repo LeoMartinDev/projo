@@ -59,13 +59,36 @@ const relativeKeyframes = (times: readonly number[], startS: number): number[] =
     (a, b) => a - b,
   )
 
-export const parseKeyframeCsv = (csv: string, startS: number): number[] => {
+const packetTime = (value: string | undefined): number | undefined => {
+  if (value === undefined || value === '' || value === 'N/A') return undefined
+  const time = Number(value)
+  return Number.isFinite(time) ? time : undefined
+}
+
+const packetFields = (line: string): Map<string, string> =>
+  new Map(
+    line
+      .trim()
+      .split('|')
+      .map((field): [string, string] => {
+        const at = field.indexOf('=')
+        return at < 0 ? [field, ''] : [field.slice(0, at), field.slice(at + 1)]
+      }),
+  )
+
+/**
+ * Keyframe times from `ffprobe -show_entries packet=pts_time,dts_time,flags -of compact=p=0`
+ * (`pts_time=…|dts_time=…|flags=K__` per packet, fields read by name). A keyframe without a
+ * presentation time (an AVI with B-frames gives none to its I and P frames) is placed at its
+ * decoding time, the time ffmpeg's `-ss` seeks an AVI by (its index is in decoding order).
+ */
+export const parseKeyframePackets = (text: string, startS: number): number[] => {
   const times: number[] = []
-  for (const line of csv.split('\n')) {
-    const [pts, flags] = line.trim().split(',')
-    if (pts === undefined || flags === undefined || !flags.startsWith('K')) continue
-    const value = Number(pts)
-    if (Number.isFinite(value)) times.push(value)
+  for (const line of text.split('\n')) {
+    const fields = packetFields(line)
+    if (!(fields.get('flags') ?? '').startsWith('K')) continue
+    const time = packetTime(fields.get('pts_time')) ?? packetTime(fields.get('dts_time'))
+    if (time !== undefined) times.push(time)
   }
   return relativeKeyframes(times, startS)
 }
@@ -159,15 +182,15 @@ export const createFfprobe = ({
           '-select_streams',
           String(videoStreamIndex),
           '-show_entries',
-          'packet=pts_time,flags',
+          'packet=pts_time,dts_time,flags',
           '-of',
-          'csv=p=0',
+          'compact=p=0',
           fileInput(path),
         ],
         signal,
       )
       if (!packets.ok) return packets
-      const keyframes = parseKeyframeCsv(packets.value, startS)
+      const keyframes = parseKeyframePackets(packets.value, startS)
       if (keyframes.length === 0)
         return err(failure('no keyframe found', { path, videoStreamIndex }))
       const last = keyframes[keyframes.length - 1] ?? 0

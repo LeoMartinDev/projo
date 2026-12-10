@@ -13,7 +13,7 @@ import {
 import { planSegments } from '../../core/playback/hls-playlist.ts'
 import type { HlsJob, HlsSegmenter } from '../../core/playback/ports.ts'
 import { outputTimestampOffsetS } from './ffmpeg-args.ts'
-import { createFfprobe, parseKeyframeCsv } from './ffprobe.ts'
+import { createFfprobe, parseKeyframePackets } from './ffprobe.ts'
 import { createBoxSplitter, fragmentStartTicks, readTracks } from './fmp4.ts'
 import { createHlsSegmenter } from './hls-segmenter.ts'
 import { matroskaKeyframesOf } from './matroska-cues.ts'
@@ -150,14 +150,14 @@ describe.skipIf(!hasFfmpeg())('ffprobe (real binary)', () => {
           '-select_streams',
           '0',
           '-show_entries',
-          'packet=pts_time,flags',
+          'packet=pts_time,dts_time,flags',
           '-of',
-          'csv=p=0',
+          'compact=p=0',
           path,
         ],
       })
       const fromCues = (await matroskaKeyframesOf(path))?.map((t) => Math.round(t * 1e6) / 1e6)
-      expect(fromCues).toEqual(parseKeyframeCsv(scan.stdout.toString(), 0))
+      expect(fromCues).toEqual(parseKeyframePackets(scan.stdout.toString(), 0))
     }
   })
 
