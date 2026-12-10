@@ -2,7 +2,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 
 import type { WatchlistEntry, WatchlistRepository } from '../../core/watchlist/watchlist.ts'
 import { toCatalogItem } from './catalog.ts'
-import { visible } from './catalog-sql.ts'
+import { browsable } from './catalog-sql.ts'
 import type { Db } from './database.ts'
 import { fromIso, toIso } from './rows.ts'
 import { items } from './schema/items.ts'
@@ -63,7 +63,7 @@ export const createSqliteWatchlistRepository = ({ db }: { db: Db }): WatchlistRe
         .where(
           and(
             eq(watchlist.profileId, profileId),
-            visible(scope),
+            browsable(scope),
             ...(after === undefined
               ? []
               : [

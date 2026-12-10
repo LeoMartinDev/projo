@@ -29,6 +29,7 @@ import { sourceVersionOf } from '../../core/media/version.ts'
 import { progressRules } from '../../core/progress/progress.ts'
 import { readMediaInfo } from '../playback/probe-reader.ts'
 import {
+  browsable,
   episodeVisible,
   ratingOf,
   ratingOfItemId,
@@ -341,7 +342,7 @@ export const createSqliteCatalog = ({ db }: { db: Db }): CatalogReadModel & Play
         .where(
           and(
             eq(items.kind, kind),
-            visible(scope),
+            browsable(scope),
             ...filterConditions(kind, filters, profileId, scope),
             ...(after === undefined ? [] : [afterPosition(columns, after)]),
           ),
@@ -357,7 +358,7 @@ export const createSqliteCatalog = ({ db }: { db: Db }): CatalogReadModel & Play
       db
         .select()
         .from(items)
-        .where(and(inArray(items.kind, ['movie', 'series']), visible(scope)))
+        .where(and(inArray(items.kind, ['movie', 'series']), browsable(scope)))
         .orderBy(sql`${addedKey} DESC`, sql`${items.id} DESC`)
         .limit(limit)
         .all()
@@ -379,7 +380,7 @@ export const createSqliteCatalog = ({ db }: { db: Db }): CatalogReadModel & Play
         .all<{ genre: unknown }>(
           sql`SELECT DISTINCT g.value AS genre FROM items, json_each(items.genres) g
             WHERE ${kind === undefined ? sql`items.kind IN ('movie', 'series')` : sql`items.kind = ${kind}`}
-              AND ${visible(scope)}`,
+              AND ${browsable(scope)}`,
         )
         .map(({ genre }): GenreId => parseJsonColumn(genreIdSchema, genre, 'items.genres')),
 
@@ -387,7 +388,7 @@ export const createSqliteCatalog = ({ db }: { db: Db }): CatalogReadModel & Play
       const [row] = db.all<{ min: number | null; max: number | null }>(
         sql`SELECT min(items.year) AS min, max(items.year) AS max FROM items
           WHERE ${kind === undefined ? sql`items.kind IN ('movie', 'series')` : sql`items.kind = ${kind}`}
-            AND items.year IS NOT NULL AND ${visible(scope)}`,
+            AND items.year IS NOT NULL AND ${browsable(scope)}`,
       )
       return row === undefined || row.min === null || row.max === null
         ? undefined
@@ -437,7 +438,7 @@ export const createSqliteCatalog = ({ db }: { db: Db }): CatalogReadModel & Play
           and(
             sql`"items_fts" MATCH ${expression}`,
             inArray(items.kind, ['movie', 'series']),
-            visible(scope),
+            browsable(scope),
           ),
         )
         .orderBy(asc(itemsFts.rank), sql`${titleKey}`, asc(items.id))

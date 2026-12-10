@@ -3,7 +3,7 @@ import { alias } from 'drizzle-orm/sqlite-core'
 
 import type { ItemProgress, ProgressRepository } from '../../core/progress/progress.ts'
 import type { PlayedItem, ProgressQueries } from '../../core/progress/rows.ts'
-import { visible, visibleAs } from './catalog-sql.ts'
+import { placeholderAs, visible, visibleAs } from './catalog-sql.ts'
 import type { Db } from './database.ts'
 import { chunks, fromIso, toIso } from './rows.ts'
 import { items } from './schema/items.ts'
@@ -102,7 +102,9 @@ export const createSqliteProgressRepository = ({
             number | null
           >`coalesce(${items.seasonNumber}, ${playedSeason.seasonNumber})`,
           episodeNumber: items.episodeNumber,
-          presence: sql<number | null>`CASE WHEN ${visible(scope)} THEN 1
+          presence: sql<number | null>`CASE
+              WHEN ${placeholderAs('items', scope)} OR ${placeholderAs('played_series', scope)} THEN NULL
+              WHEN ${visible(scope)} THEN 1
               WHEN +${items.kind} = 'episode' AND ${visibleAs('played_series', scope)} THEN 0 END`,
         })
         .from(playbackProgress)

@@ -8,6 +8,7 @@ import {
   insertLibrary,
   insertProgress,
   insertSource,
+  insertWatchlist,
   seedSeries,
   seedViewer,
 } from '../../../test/support/catalog-fixtures.ts'
@@ -21,9 +22,11 @@ import { toSearchExpression } from '../../core/catalog/search.ts'
 import { allowedRatingsByCountry } from '../../core/profile/content-rating.ts'
 import { createSqliteCatalog } from './catalog.ts'
 import type { Db } from './database.ts'
+import { createSqliteHomeCategoryQueries } from './home-category-queries.ts'
 import { createSqliteProgressRepository } from './progress-repository.ts'
 import { items } from './schema/items.ts'
 import { sources, sourceSubtitles } from './schema/libraries.ts'
+import { createSqliteWatchlistRepository } from './watchlist-repository.ts'
 
 let db: Db
 let repo: ReturnType<typeof createSqliteCatalog>
@@ -456,5 +459,116 @@ describe('progress queries', () => {
     ])
     missing('f-show-s2e1')
     expect(progress.listPlayed({ profileId, scope: everything })).toEqual([])
+  })
+})
+
+describe('§7.8 placeholders: local titles whose files are all to review', () => {
+  const toReview = (sourceId: string) =>
+    db
+      .update(sources)
+      .set({ matchState: 'needs_review', reviewReason: 'episode_not_found' })
+      .where(eq(sources.id, sourceId))
+      .run()
+  const identified = (sourceId: string) =>
+    db
+      .update(sources)
+      .set({ matchState: 'matched', reviewReason: null })
+      .where(eq(sources.id, sourceId))
+      .run()
+
+  const listed = (kind: 'movie' | 'series', scope: VisibilityScope = everything) =>
+    titles(repo.listTopLevel({ kind, sort: 'title', order: 'asc', limit: 30, scope }))
+  const recent = () => titles(repo.listRecentlyAdded({ limit: 30, scope: everything }))
+  const found = (query: string) =>
+    titles(
+      repo.search({ expression: toSearchExpression(query) ?? '', limit: 30, scope: everything }),
+    )
+
+  beforeEach(() => {
+    seedSeries(db, { id: 'gangs', title: 'Gangs of London', tmdbId: 85021, episodes: [[1, 1]] })
+    seedSeries(db, {
+      id: 'gangs-local',
+      title: 'Gangs Of London',
+      episodes: [
+        [1, 10],
+        [1, 11],
+      ],
+    })
+    toReview('f-gangs-local-s1e10')
+    toReview('f-gangs-local-s1e11')
+    movie('heat', { title: 'Heat Local', genres: ['crime'] })
+    toReview('f-heat')
+    movie('kept', { title: 'Heat Kept' })
+  })
+
+  test('left out of the lists, the recently added row and the search, for every scope', () => {
+    expect(listed('series')).toEqual(['gangs'])
+    expect(listed('movie')).toEqual(['kept'])
+    expect(listed('series', { libraryIds: ['library-1'] })).toEqual(['gangs'])
+    expect(recent()).not.toContain('gangs-local')
+    expect(recent()).not.toContain('heat')
+    expect(found('gangs')).toEqual(['gangs'])
+    expect(found('heat')).toEqual(['kept'])
+    expect(repo.listGenres({ scope: everything })).toEqual([])
+  })
+
+  test('its title page, episodes and files stay reachable by id', () => {
+    expect(repo.findVisible({ id: 'gangs-local', scope: everything })?.title).toBe(
+      'Gangs Of London',
+    )
+    expect(titles(repo.findManyVisible({ ids: ['heat'], scope: everything }))).toEqual(['heat'])
+    expect(
+      titles(repo.listVisibleChildren({ parentId: 'gangs-local', scope: everything })),
+    ).toEqual(['gangs-local-s1'])
+    expect(repo.listReadySources({ itemId: 'heat', scope: everything })).toHaveLength(1)
+  })
+
+  test('listed again once one of its files is no longer to review', () => {
+    identified('f-gangs-local-s1e11')
+    identified('f-heat')
+    expect(listed('series')).toEqual(['gangs', 'gangs-local'])
+    expect(listed('movie')).toEqual(['heat', 'kept'])
+    expect(found('heat')).toEqual(expect.arrayContaining(['heat', 'kept']))
+  })
+
+  test('a title with a TMDB id stays listed with files to review', () => {
+    toReview('f-gangs-s1e1')
+    expect(listed('series')).toEqual(['gangs'])
+  })
+
+  test('a library without a TMDB key keeps its local titles: files left unmatched', () => {
+    seedSeries(db, { id: 'no-key', title: 'Local Show', episodes: [[1, 1]] })
+    movie('local-movie', { title: 'Local Movie' })
+    expect(listed('series')).toEqual(['gangs', 'no-key'])
+    expect(listed('movie')).toEqual(['kept', 'local-movie'])
+  })
+
+  test('out of My list, the home categories and the played titles too', () => {
+    const { profileId } = seedViewer(db)
+    insertWatchlist(db, profileId, 'heat')
+    insertWatchlist(db, profileId, 'kept')
+    insertProgress(db, { profileId, itemId: 'heat', ratio: 0.5 })
+    insertProgress(db, { profileId, itemId: 'gangs-local-s1e10', ratio: 0.5 })
+    insertProgress(db, { profileId, itemId: 'gangs-s1e1', ratio: 0.5 })
+    const watchlist = createSqliteWatchlistRepository({ db })
+    const myList = () =>
+      watchlist.listVisible({ profileId, scope: everything, limit: 10 }).map((row) => row.item.id)
+    const categories = () =>
+      createSqliteHomeCategoryQueries({ db })
+        .listTitles({ scope: everything })
+        .map((title) => title.id)
+    const played = () =>
+      createSqliteProgressRepository({ db })
+        .listPlayed({ profileId, scope: everything })
+        .map((entry) => entry.itemId)
+    expect(myList()).toEqual(['kept'])
+    expect(categories()).toEqual([])
+    expect(played()).toEqual(['gangs-s1e1'])
+
+    identified('f-heat')
+    identified('f-gangs-local-s1e10')
+    expect(myList().sort()).toEqual(['heat', 'kept'])
+    expect(categories()).toEqual(['heat'])
+    expect(played().sort()).toEqual(['gangs-local-s1e10', 'gangs-s1e1', 'heat'])
   })
 })

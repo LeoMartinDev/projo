@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { genreIdSchema } from '@projo/shared/api/genres'
 
 import type { CategoryTitle, HomeCategoryQueries } from '../../core/home/categories.ts'
-import { visible } from './catalog-sql.ts'
+import { browsable } from './catalog-sql.ts'
 import type { Db } from './database.ts'
 import { fromIso, parseJsonColumn } from './rows.ts'
 
@@ -25,7 +25,7 @@ export const createSqliteHomeCategoryQueries = ({ db }: { db: Db }): HomeCategor
             items.vote_average AS voteAverage,
             coalesce(items.added_at, items.created_at) AS added
           FROM items
-          WHERE items.kind IN ('movie', 'series') AND items.genres <> '[]' AND ${visible(scope)}`,
+          WHERE items.kind IN ('movie', 'series') AND items.genres <> '[]' AND ${browsable(scope)}`,
       )
       .map(({ id, genres, originalLanguage, voteAverage, added }): CategoryTitle => ({
         id,

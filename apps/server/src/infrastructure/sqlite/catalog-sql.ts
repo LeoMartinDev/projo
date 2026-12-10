@@ -67,14 +67,26 @@ export const ratingOf = (alias: string): RatingSql => {
   return { value: pick('value'), country: pick('country') }
 }
 
-export const hasReadySource = (itemId: SQL, scope: VisibilityScope, rating: RatingSql): SQL =>
-  sql`EXISTS (SELECT 1 FROM source_items si CROSS JOIN sources s ON s.id = si.source_id${libraryJoin(scope)} WHERE si.item_id = ${itemId} AND s.state = 'ready'${libraryFilter(scope)}${ratingFilter(scope, rating)})`
+export const hasReadySource = (
+  itemId: SQL,
+  scope: VisibilityScope,
+  rating: RatingSql,
+  only: SQL = sql``,
+): SQL =>
+  sql`EXISTS (SELECT 1 FROM source_items si CROSS JOIN sources s ON s.id = si.source_id${libraryJoin(scope)} WHERE si.item_id = ${itemId} AND s.state = 'ready'${only}${libraryFilter(scope)}${ratingFilter(scope, rating)})`
+
+/** A file that is not to review (§7.8): the condition `hasReadySource` adds for a placeholder. */
+const notToReview = sql` AND +s.match_state <> 'needs_review'`
 
 export const episodeVisible = (alias: string, scope: VisibilityScope): SQL =>
   hasReadySource(ref(alias, 'id'), scope, episodeRating(alias))
 
-export const visibleEpisodesOfSeries = (seriesAlias: string, scope: VisibilityScope): SQL =>
-  sql`items se CROSS JOIN items e ON e.parent_id = se.id WHERE se.parent_id = ${ref(seriesAlias, 'id')} AND +se.kind = 'season' AND +e.kind = 'episode' AND ${hasReadySource(sql`e.id`, scope, ratingColumns(seriesAlias))}`
+export const visibleEpisodesOfSeries = (
+  seriesAlias: string,
+  scope: VisibilityScope,
+  only: SQL = sql``,
+): SQL =>
+  sql`items se CROSS JOIN items e ON e.parent_id = se.id WHERE se.parent_id = ${ref(seriesAlias, 'id')} AND +se.kind = 'season' AND +e.kind = 'episode' AND ${hasReadySource(sql`e.id`, scope, ratingColumns(seriesAlias), only)}`
 
 export const visibleAs = (alias: string, scope: VisibilityScope): SQL => {
   const id = ref(alias, 'id')
@@ -87,6 +99,28 @@ export const visibleAs = (alias: string, scope: VisibilityScope): SQL => {
 }
 
 export const visible = (scope: VisibilityScope): SQL => visibleAs('items', scope)
+
+/**
+ * A placeholder (§7.8): a movie or a show without a TMDB id whose ready files in the scope are all
+ * to review (`needs_review`), the local title a file waits under until the admin identifies it.
+ * Cheap for a TMDB title (its `tmdb_id` decides first). A season or an episode is never one.
+ */
+export const placeholderAs = (alias: string, scope: VisibilityScope): SQL => {
+  const id = ref(alias, 'id')
+  return sql`(${ref(alias, 'tmdb_id')} IS NULL AND (CASE ${ref(alias, 'kind')}
+  WHEN 'movie' THEN NOT ${hasReadySource(id, scope, ratingColumns(alias), notToReview)}
+  WHEN 'series' THEN NOT EXISTS (SELECT 1 FROM ${visibleEpisodesOfSeries(alias, scope, notToReview)})
+  ELSE 0 END))`
+}
+
+/**
+ * What a profile browses (home rows, Movies and Shows, categories, genres, search, My list): the
+ * visible items but placeholders, which stay reachable by id (title page, player).
+ */
+export const browsableAs = (alias: string, scope: VisibilityScope): SQL =>
+  sql`(${visibleAs(alias, scope)} AND NOT ${placeholderAs(alias, scope)})`
+
+export const browsable = (scope: VisibilityScope): SQL => browsableAs('items', scope)
 
 export const readySourceIn = (
   scope: VisibilityScope,
