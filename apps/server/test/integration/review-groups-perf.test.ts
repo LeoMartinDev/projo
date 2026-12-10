@@ -1,7 +1,10 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test'
 
 import { listReviewGroupsFactory } from '../../src/application/metadata/list-review-groups.ts'
-import { createSqliteReviewQueue } from '../../src/infrastructure/sqlite/review-queue.ts'
+import {
+  createSqliteIdentifiedEpisodes,
+  createSqliteReviewQueue,
+} from '../../src/infrastructure/sqlite/review-queue.ts'
 import { createSqliteSourceRepository } from '../../src/infrastructure/sqlite/source-repository.ts'
 import { insertLibrary } from '../support/catalog-fixtures.ts'
 import { createTestDatabase } from '../support/database.ts'
@@ -13,6 +16,8 @@ const SHOWS = 40
 const EPISODES = 100
 const LOOSE = 1_000
 const MATCHED = 10_000
+/** Identified episodes in each show folder, under one TMDB show: the suggestion's reads. */
+const IDENTIFIED = 20
 const RUNS = 20
 const TARGET_P95_MS = 250
 
@@ -44,6 +49,10 @@ const seed = () => {
       size_bytes, mtime, discovered_at) VALUES (?, 'library-1', 'library-1-root', ?, 'mkv',
       'ready', 'matched', 1000, 1, '${at}')`,
   )
+  const tmdbShow = client.prepare(
+    `INSERT INTO items (id, kind, tmdb_id, title, sort_title, created_at, updated_at)
+      VALUES (?, 'series', ?, ?, ?, '${at}', '${at}')`,
+  )
   const link = client.prepare('INSERT INTO source_items (source_id, item_id) VALUES (?, ?)')
   client.transaction(() => {
     for (let s = 0; s < SHOWS; s += 1) {
@@ -55,6 +64,14 @@ const seed = () => {
         episode.run(episodeId, `${showId}-s1`, String(e), e)
         toReview.run(`f-${showId}-${e}`, `${showId}/Season 1/${showId} S01E${e}.mkv`, 'no_match')
         link.run(`f-${showId}-${e}`, episodeId)
+      }
+      const tmdbId = `tmdb-${s}`
+      tmdbShow.run(tmdbId, 1000 + s, tmdbId, tmdbId)
+      season.run(`${tmdbId}-s2`, tmdbId)
+      for (let e = 1; e <= IDENTIFIED; e += 1) {
+        episode.run(`${tmdbId}-e${e}`, `${tmdbId}-s2`, String(e), e)
+        matched.run(`m-${showId}-${e}`, `${showId}/Season 2/${showId} S02E${e}.mkv`)
+        link.run(`m-${showId}-${e}`, `${tmdbId}-e${e}`)
       }
     }
     for (let n = 0; n < LOOSE; n += 1) {
@@ -70,12 +87,14 @@ describe('"To review" by series group performance (indicative)', () => {
   test(`p95 of a page of groups under ${TARGET_P95_MS} ms on ${SHOWS * EPISODES + LOOSE} files to review`, () => {
     const list = listReviewGroupsFactory({
       reviewQueue: createSqliteReviewQueue({ db }),
+      identifiedEpisodes: createSqliteIdentifiedEpisodes({ db }),
       sourceRepository: createSqliteSourceRepository({ db, ids: createSequentialIds() }),
     })
     const page = list({ limit: 50 })
     expect(page.total).toBe(SHOWS * EPISODES + LOOSE)
     expect(page.items).toHaveLength(50)
     expect(page.items.filter((entry) => entry.group.files.length === EPISODES)).toHaveLength(SHOWS)
+    expect(page.items.filter((entry) => entry.suggestedSeries !== undefined)).toHaveLength(SHOWS)
     const times: number[] = []
     for (let run = 0; run < RUNS; run += 1) {
       const start = performance.now()

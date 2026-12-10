@@ -4,7 +4,7 @@ import { insertItem, insertLibrary, insertSource } from '../../../test/support/c
 import { createTestDatabase } from '../../../test/support/database.ts'
 import { createSequentialIds } from '../../../test/support/fakes.ts'
 import type { Db } from './database.ts'
-import { createSqliteReviewQueue } from './review-queue.ts'
+import { createSqliteIdentifiedEpisodes, createSqliteReviewQueue } from './review-queue.ts'
 import { sourceItems } from './schema/libraries.ts'
 import { createSqliteSourceRepository } from './source-repository.ts'
 
@@ -104,6 +104,52 @@ describe('the files of "To review" (§7.8)', () => {
       'b-later',
       'a-double',
     ])
+  })
+})
+
+describe('the identified episodes of a folder (§7.8, the suggested show)', () => {
+  test('matched and manual files under the folder, with the TMDB show of their episode', () => {
+    insertItem(db, { id: 'tmdb', kind: 'series', title: 'Dragon Ball Super', tmdbId: 62715 })
+    insertItem(db, { id: 'tmdb-s1', kind: 'season', parentId: 'tmdb', seasonNumber: 1 })
+    insertItem(db, { id: 'tmdb-e4', kind: 'episode', parentId: 'tmdb-s1', episodeNumber: 4 })
+    insertItem(db, { id: 'tmdb-e5', kind: 'episode', parentId: 'tmdb-s1', episodeNumber: 5 })
+    insertSource(db, {
+      id: 'matched',
+      relativePath: 'DBS/Season 1/e4.mkv',
+      matchState: 'matched',
+      itemId: 'tmdb-e4',
+    })
+    insertSource(db, {
+      id: 'manual',
+      relativePath: 'DBS/e5.mkv',
+      matchState: 'manual',
+      itemId: 'tmdb-e5',
+    })
+    insertSource(db, { id: 'sibling', relativePath: 'DBS 2/e4.mkv', matchState: 'matched' })
+    db.insert(sourceItems).values({ sourceId: 'sibling', itemId: 'tmdb-e4' }).run()
+    insertSource(db, { id: 'local', relativePath: 'DBS/Season 1/e1.mkv', matchState: 'matched' })
+    db.insert(sourceItems).values({ sourceId: 'local', itemId: 'e1' }).run()
+    toReview('review', 'DBS/Season 1/e2.mkv', 'e2')
+    insertSource(db, {
+      id: 'other-root',
+      libraryId: 'library-2',
+      rootId: 'library-2-root',
+      relativePath: 'DBS/e4.mkv',
+      matchState: 'matched',
+      itemId: 'tmdb-e4',
+    })
+    const identified = createSqliteIdentifiedEpisodes({ db })
+    const dragonBall = { tmdbId: 62715, title: 'Dragon Ball Super' }
+    expect(
+      identified
+        .under({ rootId: 'library-1-root', folder: 'DBS' })
+        .sort((a, b) => a.relativePath.localeCompare(b.relativePath)),
+    ).toEqual([
+      { relativePath: 'DBS/e5.mkv', series: dragonBall },
+      { relativePath: 'DBS/Season 1/e4.mkv', series: dragonBall },
+    ])
+    expect(identified.under({ rootId: 'library-1-root', folder: '' })).toHaveLength(3)
+    expect(identified.under({ rootId: 'library-2-root', folder: 'DBS' })).toHaveLength(1)
   })
 })
 

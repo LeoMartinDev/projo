@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-quer
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { ReviewGroupDto, SourceDto } from '@projo/shared/api/libraries'
+import type { ReviewGroupDto, SourceDto, SuggestedSeriesDto } from '@projo/shared/api/libraries'
 
 import { isApiFailure } from '../../../shared/api/failure.ts'
 import { formatNumber } from '../../../shared/format/format.ts'
@@ -37,7 +37,7 @@ import '../admin-table.css'
 import './review.css'
 
 type Acting =
-  | { kind: 'identify'; source: SourceDto; series: boolean }
+  | { kind: 'identify'; source: SourceDto; series: boolean; suggestion?: SuggestedSeriesDto }
   | { kind: 'hide'; source: SourceDto }
   | { kind: 'hide-group'; group: ReviewGroupDto }
 
@@ -78,10 +78,12 @@ const RowActions = ({
 /** A file to review: a group of one file, or a file of an unfolded group (`nested`). */
 const FileRow = ({
   source,
+  suggestion,
   nested = false,
   act,
 }: {
   source: SourceDto
+  suggestion?: SuggestedSeriesDto | undefined
   nested?: boolean
   act: Act
 }) => {
@@ -118,7 +120,14 @@ const FileRow = ({
       </div>
       <RowActions
         name={name}
-        onIdentify={() => act({ kind: 'identify', source, series: false })}
+        onIdentify={() =>
+          act({
+            kind: 'identify',
+            source,
+            series: false,
+            ...(suggestion === undefined ? {} : { suggestion }),
+          })
+        }
         onHide={() => act({ kind: 'hide', source })}
       />
     </div>
@@ -188,8 +197,14 @@ const GroupFiles = ({ group, act }: { group: ReviewGroupDto; act: Act }) => {
     )
   return (
     <>
-      {files.data.map((source) => (
-        <FileRow key={source.id} source={source} nested act={act} />
+      {files.data.items.map((source) => (
+        <FileRow
+          key={source.id}
+          source={source}
+          suggestion={files.data.suggestedSeries}
+          nested
+          act={act}
+        />
       ))}
     </>
   )
@@ -240,7 +255,14 @@ const GroupRow = ({
         <GroupReasons group={group} />
         <RowActions
           name={group.series ?? label}
-          onIdentify={() => act({ kind: 'identify', source: group.first, series: true })}
+          onIdentify={() =>
+            act({
+              kind: 'identify',
+              source: group.first,
+              series: true,
+              ...(group.suggestedSeries === undefined ? {} : { suggestion: group.suggestedSeries }),
+            })
+          }
           onHide={() => act({ kind: 'hide-group', group })}
         />
       </div>
@@ -284,7 +306,14 @@ export const ReviewPage = () => {
           ) : undefined}
           {groups.map((group) => {
             if (!isSeriesGroup(group))
-              return <FileRow key={group.id} source={group.first} act={setActing} />
+              return (
+                <FileRow
+                  key={group.id}
+                  source={group.first}
+                  suggestion={group.suggestedSeries}
+                  act={setActing}
+                />
+              )
             const key = groupKey(group)
             return (
               <GroupRow
@@ -316,6 +345,7 @@ export const ReviewPage = () => {
           key={acting.source.id}
           source={acting.source}
           series={acting.series}
+          suggestion={acting.suggestion}
           onClose={close}
         />
       ) : undefined}

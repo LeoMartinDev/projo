@@ -878,6 +878,7 @@
       "prompt": "Recherchez un titre sur TMDB",
       "noResults": "Aucun résultat",
       "results": "Résultats TMDB",
+      "sameFolder": "Même dossier",
       "season": "Saison",
       "episode": "Épisode",
       "assign": "Assigner",

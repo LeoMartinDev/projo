@@ -114,6 +114,12 @@
   font-size: 13px;
 }
 
+.identify__suggested {
+  height: 18px;
+  margin-inline-end: 8px;
+  vertical-align: 1px;
+}
+
 .identify__overview {
   display: -webkit-box;
   overflow: hidden;

@@ -340,6 +340,18 @@ describe('tools (§27.4, §27.5)', () => {
       { created_by: viewer.accountId },
       { created_by: viewer.accountId },
     ])
+
+    const theBear = { tmdbId: 136315, title: 'The Bear', year: 2022 }
+    const queue = await call('list_review_queue', {})
+    expect(queue.structuredContent).toMatchObject({
+      total: 2,
+      items: [{ id: 'ours-e9', suggestedSeries: theBear }, { id: 'dune' }],
+    })
+    expect(
+      (queue.structuredContent?.['items'] as { suggestedSeries?: unknown }[])[1]?.suggestedSeries,
+    ).toBeUndefined()
+    const detail = await call('get_review_source', { sourceId: 'ours-e9' })
+    expect(detail.structuredContent).toMatchObject({ suggestedSeries: theBear })
   })
 
   test('an expected failure is a tool error; invalid arguments a JSON-RPC error', async () => {

@@ -1,7 +1,8 @@
-import { and, desc, eq } from 'drizzle-orm'
+import { and, desc, eq, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/sqlite-core'
 
 import type { ReviewCandidate, ReviewQueue } from '../../core/source/review-groups.ts'
+import type { IdentifiedEpisodes } from '../../core/source/series-suggestion.ts'
 import type { Db } from './database.ts'
 import { stripNulls } from './rows.ts'
 import { items } from './schema/items.ts'
@@ -77,4 +78,32 @@ export const createSqliteReviewQueue = ({ db }: { db: Db }): ReviewQueue => ({
     }
     return [...byId.values()]
   },
+})
+
+/**
+ * The identified episode files of a folder (§7.8, the show suggested to "To review"): on the
+ * `(root_id, relative_path)` index, `folder/` up to `folder0` (`0` follows `/`).
+ */
+export const createSqliteIdentifiedEpisodes = ({ db }: { db: Db }): IdentifiedEpisodes => ({
+  under: ({ rootId, folder }) =>
+    db
+      .all<{ relativePath: string; tmdbId: number; title: string; year: number | null }>(
+        sql`SELECT s.relative_path AS relativePath, sh.tmdb_id AS tmdbId, sh.title AS title,
+            sh.year AS year
+          FROM sources s CROSS JOIN source_items si ON si.source_id = s.id
+            CROSS JOIN items e ON e.id = si.item_id
+            CROSS JOIN items se ON se.id = e.parent_id
+            CROSS JOIN items sh ON sh.id = se.parent_id
+          WHERE s.root_id = ${rootId}${
+            folder === ''
+              ? sql``
+              : sql` AND s.relative_path >= ${`${folder}/`} AND s.relative_path < ${`${folder}0`}`
+          }
+            AND +s.match_state IN ('matched', 'manual') AND +e.kind = 'episode'
+            AND +sh.kind = 'series' AND sh.tmdb_id IS NOT NULL`,
+      )
+      .map(({ relativePath, tmdbId, title, year }) => ({
+        relativePath,
+        series: { tmdbId, title, ...(year === null ? {} : { year }) },
+      })),
 })

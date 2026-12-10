@@ -33,7 +33,10 @@ import { createSqliteLibraryRepository } from '../../infrastructure/sqlite/libra
 import { createSqliteMetadataItemRepository } from '../../infrastructure/sqlite/metadata-item-repository.ts'
 import { createSqliteOAuthRepository } from '../../infrastructure/sqlite/oauth-repository.ts'
 import { createSqliteProfileRepository } from '../../infrastructure/sqlite/profile-repository.ts'
-import { createSqliteReviewQueue } from '../../infrastructure/sqlite/review-queue.ts'
+import {
+  createSqliteIdentifiedEpisodes,
+  createSqliteReviewQueue,
+} from '../../infrastructure/sqlite/review-queue.ts'
 import { createSqliteSourceRepository } from '../../infrastructure/sqlite/source-repository.ts'
 import { adminAssistantsRoutes } from '../http/routes/admin-assistants.ts'
 import { oauthConsentRoutes } from '../http/routes/oauth-consent.ts'
@@ -165,6 +168,7 @@ export const buildAssistantsModule = (
       getReviewSource: getReviewSourceFactory({
         sources,
         reviewQueue: createSqliteReviewQueue({ db }),
+        identifiedEpisodes: createSqliteIdentifiedEpisodes({ db }),
         libraries,
         items,
         visibleItems: catalog,

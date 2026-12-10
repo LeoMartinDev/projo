@@ -878,6 +878,7 @@
       "prompt": "Search for a title on TMDB",
       "noResults": "No results",
       "results": "TMDB results",
+      "sameFolder": "Same folder",
       "season": "Season",
       "episode": "Episode",
       "assign": "Assign",

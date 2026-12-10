@@ -21,16 +21,12 @@ export const reviewGroupsQuery = infiniteQueryOptions({
   getNextPageParam: (page) => page.nextCursor,
 })
 
-/** The files of a group, first file first, once it unfolds. */
+/** The files of a group, first file first, and the show suggested for it, once it unfolds. */
 export const reviewGroupFilesQuery = (groupId: string) =>
   queryOptions({
     queryKey: [...reviewQueryKey, 'group', groupId],
-    queryFn: async () => {
-      const { items } = await request(() =>
-        api.admin.sources[':id']['review-group'].$get({ param: { id: groupId } }),
-      )
-      return items
-    },
+    queryFn: () =>
+      request(() => api.admin.sources[':id']['review-group'].$get({ param: { id: groupId } })),
   })
 
 export const reviewCountQuery = queryOptions({

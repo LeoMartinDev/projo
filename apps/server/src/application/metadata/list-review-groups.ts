@@ -5,14 +5,25 @@ import {
   type ReviewGroup,
   type ReviewQueue,
 } from '../../core/source/review-groups.ts'
+import {
+  type IdentifiedEpisodes,
+  type SuggestedSeries,
+  seriesSuggestions,
+} from '../../core/source/series-suggestion.ts'
 import type { SourceListItem, SourceRepository } from '../../core/source/source.ts'
 
 type Deps = {
   reviewQueue: ReviewQueue
+  identifiedEpisodes: IdentifiedEpisodes
   sourceRepository: Pick<SourceRepository, 'listByIds'>
 }
 
-export type ReviewGroupEntry = { group: ReviewGroup; first: SourceListItem }
+export type ReviewGroupEntry = {
+  group: ReviewGroup
+  first: SourceListItem
+  /** The show already identified for the other episode files of its show folder (§7.8). */
+  suggestedSeries?: SuggestedSeries
+}
 
 export type ReviewGroupsPage = {
   /** Files, not groups: the counter of "To review". */
@@ -22,11 +33,12 @@ export type ReviewGroupsPage = {
 }
 
 /**
- * "To review" by series group (§7.8): one entry per group with its first file, in the list's
- * order of files. With a reason, a group keeps only its files of that reason.
+ * "To review" by series group (§7.8): one entry per group with its first file and the show
+ * suggested for it, in the list's order of files. With a reason, a group keeps only its files of
+ * that reason.
  */
 export const listReviewGroupsFactory =
-  ({ reviewQueue, sourceRepository }: Deps) =>
+  ({ reviewQueue, identifiedEpisodes, sourceRepository }: Deps) =>
   ({
     libraryId,
     reviewReason,
@@ -50,11 +62,14 @@ export const listReviewGroupsFactory =
         .listByIds(groups.flatMap((group) => group.files[0]?.id ?? []))
         .map((source) => [source.id, source]),
     )
+    const suggest = seriesSuggestions(identifiedEpisodes)
     return {
       total: candidates.length,
-      items: groups.flatMap((group) => {
+      items: groups.flatMap((group): ReviewGroupEntry[] => {
         const first = firsts.get(group.files[0]?.id ?? '')
-        return first === undefined ? [] : [{ group, first }]
+        if (first === undefined) return []
+        const suggestedSeries = suggest(first)
+        return [{ group, first, ...(suggestedSeries === undefined ? {} : { suggestedSeries }) }]
       }),
       ...(nextCursor === undefined ? {} : { nextCursor }),
     }

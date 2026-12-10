@@ -129,7 +129,12 @@ export const createFakeTmdb = (overrides: Partial<TmdbApi> = {}) => {
   return { tmdb, calls, callsTo }
 }
 
-export type FakeItem = LinkedItemInfo & { title?: string; sortTitle?: string; createdAt?: Date }
+export type FakeItem = LinkedItemInfo & {
+  title?: string
+  sortTitle?: string
+  year?: number
+  createdAt?: Date
+}
 
 /** SQLite ascending order: an absent value (NULL) sorts first. */
 const ascending = (a: number | string | undefined, b: number | string | undefined): number => {
@@ -169,7 +174,13 @@ export const createInMemoryMetadataItems = (
   }
 
   const info = (item: FakeItem): LinkedItemInfo => {
-    const { title: _title, sortTitle: _sortTitle, createdAt: _createdAt, ...rest } = item
+    const {
+      title: _title,
+      sortTitle: _sortTitle,
+      year: _year,
+      createdAt: _createdAt,
+      ...rest
+    } = item
     return rest
   }
   const childrenOf = (id: string) => [...items.values()].filter((item) => item.parentId === id)

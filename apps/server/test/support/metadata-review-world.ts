@@ -30,7 +30,7 @@ import {
   tmdbSeason,
   tmdbSeries,
 } from './metadata-fakes.ts'
-import { inMemoryReviewQueue } from './review-queue-fakes.ts'
+import { inMemoryIdentifiedEpisodes, inMemoryReviewQueue } from './review-queue-fakes.ts'
 
 /**
  * Fixtures and in-memory fakes of the review use cases (search, assign, reject, restore,
@@ -169,6 +169,12 @@ export const createReviewWorld = ({
     })
   }
 
+  const graph = {
+    sources: () => sources.values(),
+    item: (id: string) => items.items.get(id),
+    linksOf: (sourceId: string) => items.links.get(sourceId) ?? [],
+  }
+
   const deps: Parameters<typeof searchTmdbFactory>[0] &
     Parameters<typeof assignSourceFactory>[0] &
     Parameters<typeof rejectSourceFactory>[0] &
@@ -237,11 +243,8 @@ export const createReviewWorld = ({
           return [{ ...source, rootPath: '/media', itemIds: items.links.get(id) ?? [], items: [] }]
         }),
     },
-    reviewQueue: inMemoryReviewQueue({
-      sources: () => sources.values(),
-      item: (id) => items.items.get(id),
-      linksOf: (sourceId) => items.links.get(sourceId) ?? [],
-    }),
+    reviewQueue: inMemoryReviewQueue(graph),
+    identifiedEpisodes: inMemoryIdentifiedEpisodes(graph),
     libraryRepository: { findById: (id) => libraries.find((lib) => lib.id === id) },
     manualMatches: {
       save: (match) => void saved.push(match),

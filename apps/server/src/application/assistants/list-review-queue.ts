@@ -1,8 +1,6 @@
 import type { ReviewReason } from '@projo/shared/api/metadata'
 
-import type { ReviewGroup } from '../../core/source/review-groups.ts'
-import type { SourceListItem } from '../../core/source/source.ts'
-import type { ListReviewGroups } from '../metadata/list-review-groups.ts'
+import type { ListReviewGroups, ReviewGroupEntry } from '../metadata/list-review-groups.ts'
 import { type LibraryNames, libraryNamesOf } from './shared/library-names.ts'
 
 type Deps = {
@@ -13,11 +11,11 @@ type Deps = {
 export type ReviewQueuePage = {
   /** Files, not groups. */
   total: number
-  items: { group: ReviewGroup; first: SourceListItem; library: string | undefined }[]
+  items: (ReviewGroupEntry & { library: string | undefined })[]
   nextCursor?: string
 }
 
-/** "To review" by series group (§7.8, §27.4), with each group's library name. */
+/** "To review" by series group (§7.8, §27.4), with each group's library name and suggested show. */
 export const listReviewQueueFactory =
   ({ listReviewGroups, libraries }: Deps) =>
   ({

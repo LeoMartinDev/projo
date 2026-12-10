@@ -4,12 +4,18 @@ import { everything, type ItemKind, type VisibleItems } from '../../core/catalog
 import type { MetadataItemRepository } from '../../core/metadata/ports.ts'
 import { directoryOf } from '../../core/naming/index.ts'
 import { awaitsReview, type ReviewQueue, reviewGroupOf } from '../../core/source/review-groups.ts'
+import {
+  type IdentifiedEpisodes,
+  type SuggestedSeries,
+  seriesSuggestions,
+} from '../../core/source/series-suggestion.ts'
 import type { Source, SourceListItem, SourceRepository } from '../../core/source/source.ts'
 import { type LibraryNames, libraryNamesOf } from './shared/library-names.ts'
 
 type Deps = {
   sources: Pick<SourceRepository, 'findById' | 'listByIds'>
   reviewQueue: ReviewQueue
+  identifiedEpisodes: IdentifiedEpisodes
   libraries: LibraryNames
   items: Pick<MetadataItemRepository, 'findItem' | 'linkedItems'>
   visibleItems: Pick<VisibleItems, 'findVisible'>
@@ -32,6 +38,8 @@ export type ReviewSourceView = {
   seriesGroup: SourceListItem[]
   /** The other files to review of its folder, outside its group. */
   sameFolderToReview: SourceListItem[]
+  /** For a file to review: the show already identified for its show folder's episodes (§7.8). */
+  suggestedSeries?: SuggestedSeries
 }
 
 export type GetReviewSourceError = AppError<'source/not_found'>
@@ -39,6 +47,7 @@ export type GetReviewSourceError = AppError<'source/not_found'>
 export const getReviewSourceFactory = ({
   sources,
   reviewQueue,
+  identifiedEpisodes,
   libraries,
   items,
   visibleItems,
@@ -71,12 +80,16 @@ export const getReviewSourceFactory = ({
         other.rootId === source.rootId &&
         directoryOf(other.relativePath) === folder,
     )
+    const suggestedSeries = awaitsReview(source)
+      ? seriesSuggestions(identifiedEpisodes)(source)
+      : undefined
     return ok({
       source,
       library: libraryNamesOf(libraries).get(source.libraryId),
       items: items.linkedItems(source.id).map((item) => itemLabel(item.id)),
       seriesGroup: sources.listByIds(group?.files.map((file) => file.id) ?? []),
       sameFolderToReview: sources.listByIds(neighbours.map((other) => other.id)),
+      ...(suggestedSeries === undefined ? {} : { suggestedSeries }),
     })
   }
 }

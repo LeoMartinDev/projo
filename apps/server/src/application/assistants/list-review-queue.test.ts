@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test'
 
 import { inMemorySources, library, source } from '../../../test/support/assistant-fakes.ts'
-import { inMemoryReviewQueue } from '../../../test/support/review-queue-fakes.ts'
+import {
+  inMemoryIdentifiedEpisodes,
+  inMemoryReviewQueue,
+} from '../../../test/support/review-queue-fakes.ts'
 import type { LinkedItemInfo } from '../../core/metadata/linking.ts'
 import { listReviewGroupsFactory } from '../metadata/list-review-groups.ts'
 import { listReviewQueueFactory } from './list-review-queue.ts'
@@ -20,13 +23,16 @@ const items: (LinkedItemInfo & { title?: string })[] = [
 ]
 const links: Record<string, string[]> = { a: ['ep2'], b: ['ep1'] }
 
+const graph = {
+  sources: () => rows,
+  item: (id: string) => items.find((item) => item.id === id),
+  linksOf: (sourceId: string) => links[sourceId] ?? [],
+}
+
 const list = listReviewQueueFactory({
   listReviewGroups: listReviewGroupsFactory({
-    reviewQueue: inMemoryReviewQueue({
-      sources: () => rows,
-      item: (id) => items.find((item) => item.id === id),
-      linksOf: (sourceId) => links[sourceId] ?? [],
-    }),
+    reviewQueue: inMemoryReviewQueue(graph),
+    identifiedEpisodes: inMemoryIdentifiedEpisodes(graph),
     sourceRepository: inMemorySources(rows).sources,
   }),
   libraries: { list: () => [library('lib-1', 'Shows')] },

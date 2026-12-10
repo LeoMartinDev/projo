@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 
 import {
+  DARK,
   episodeSource,
   localDark,
   movieSource,
@@ -23,6 +24,72 @@ const world = () =>
     ],
     ...localDark([1, 2, 3]),
   })
+
+/** Dark already identified for one file of its show folder, and another show elsewhere. */
+const identifiedDark = (extra: Parameters<typeof setup>[0]['sources'] = []) => {
+  const local = localDark([1, 2, 3])
+  return setup({
+    sources: [
+      episodeSource(1, { reviewReason: 'episode_not_found' }),
+      episodeSource(2),
+      episodeSource(4, { matchState: 'matched', reviewReason: undefined }),
+      movieSource('loose', { relativePath: 'Dark/Dark Making Of.mkv' }),
+      movieSource('a1'),
+      ...extra,
+    ],
+    items: [
+      ...local.items,
+      { id: 't-series', kind: 'series', tmdbId: DARK, title: 'Dark', year: 2017 },
+      { id: 't-season', kind: 'season', parentId: 't-series', seasonNumber: 1 },
+      { id: 't-ep4', kind: 'episode', parentId: 't-season', seasonNumber: 1, episodeNumber: 4 },
+    ],
+    links: { ...local.links, e4: ['t-ep4'] },
+  })
+}
+
+describe('the show suggested for a group (§7.8)', () => {
+  test('the show identified for the other episode files of its show folder', () => {
+    const page = identifiedDark().listReviewGroups({ limit: 50 })
+    expect(
+      page.items.map(({ first, suggestedSeries }) => [first.id, suggestedSeries ?? 'none']),
+    ).toEqual([
+      ['loose', { tmdbId: DARK, title: 'Dark', year: 2017 }],
+      ['e1', { tmdbId: DARK, title: 'Dark', year: 2017 }],
+      ['a1', 'none'],
+    ])
+  })
+
+  test('none when the folder has episodes of two shows', () => {
+    const world = identifiedDark([
+      episodeSource(5, {
+        relativePath: 'Dark/Season 2/Other S02E05.mkv',
+        matchState: 'manual',
+        reviewReason: undefined,
+      }),
+    ])
+    world.items.repo.replaceLinks({ sourceId: 'e5', itemIds: ['o-ep'] })
+    world.items.items.set('o-series', { id: 'o-series', kind: 'series', tmdbId: 1, title: 'Other' })
+    world.items.items.set('o-season', { id: 'o-season', kind: 'season', parentId: 'o-series' })
+    world.items.items.set('o-ep', { id: 'o-ep', kind: 'episode', parentId: 'o-season' })
+    const page = world.listReviewGroups({ limit: 50 })
+    expect(page.items.map(({ suggestedSeries }) => suggestedSeries)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+  })
+
+  test('in the files of a group too', () => {
+    const result = identifiedDark().getReviewGroup({ sourceId: 'e2' })
+    expect(result.ok && result.value.suggestedSeries).toEqual({
+      tmdbId: DARK,
+      title: 'Dark',
+      year: 2017,
+    })
+    const alone = identifiedDark().getReviewGroup({ sourceId: 'a1' })
+    expect(alone.ok && alone.value.suggestedSeries).toBeUndefined()
+  })
+})
 
 describe('"To review" by series group (§7.8)', () => {
   test('one entry per group in the list order of files, with its first file; total in files', () => {

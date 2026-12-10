@@ -1,8 +1,14 @@
-import type { ParsedNameDto, ReviewGroupDto, SourceDto } from '@projo/shared/api/libraries'
+import type {
+  ParsedNameDto,
+  ReviewGroupDto,
+  SourceDto,
+  SuggestedSeriesDto,
+} from '@projo/shared/api/libraries'
 
 import { sourceVersionOf } from '../../../core/media/version.ts'
 import type { ParsedName } from '../../../core/naming/index.ts'
 import { type ReviewGroup, reviewReasonsOf } from '../../../core/source/review-groups.ts'
+import type { SuggestedSeries } from '../../../core/source/series-suggestion.ts'
 import type { SourceListItem } from '../../../core/source/source.ts'
 
 export const toParsedNameDto = (parsed: ParsedName): ParsedNameDto => {
@@ -56,10 +62,30 @@ export const toReviewGroupHeader = (group: ReviewGroup): Omit<ReviewGroupDto, 'f
   reasons: reviewReasonsOf(group),
 })
 
+/** The show suggested for a file to review (§7.8), as an optional field, for HTTP and MCP alike. */
+export const suggestedSeriesField = (
+  suggestion: SuggestedSeries | undefined,
+): { suggestedSeries?: SuggestedSeriesDto } =>
+  suggestion === undefined
+    ? {}
+    : {
+        suggestedSeries: {
+          tmdbId: suggestion.tmdbId,
+          title: suggestion.title,
+          ...(suggestion.year === undefined ? {} : { year: suggestion.year }),
+        },
+      }
+
 export const toReviewGroupDto = ({
   group,
   first,
+  suggestedSeries,
 }: {
   group: ReviewGroup
   first: SourceListItem
-}): ReviewGroupDto => ({ ...toReviewGroupHeader(group), first: toSourceDto(first) })
+  suggestedSeries?: SuggestedSeries
+}): ReviewGroupDto => ({
+  ...toReviewGroupHeader(group),
+  ...suggestedSeriesField(suggestedSeries),
+  first: toSourceDto(first),
+})

@@ -262,6 +262,17 @@ export const reviewReasonCountSchema = z.object({
 })
 export type ReviewReasonCount = z.infer<typeof reviewReasonCountSchema>
 
+/**
+ * The show suggested for a file to review (§7.8): the TMDB show the identified episode files of
+ * its show folder (same library root) are linked to, when they are all of one show.
+ */
+export const suggestedSeriesDtoSchema = z.object({
+  tmdbId: z.number().int(),
+  title: z.string(),
+  year: z.number().int().optional(),
+})
+export type SuggestedSeriesDto = z.infer<typeof suggestedSeriesDtoSchema>
+
 export const reviewGroupDtoSchema = z.object({
   /** The id of its first file (lowest season, then episode, then path). */
   id: z.string(),
@@ -272,6 +283,7 @@ export const reviewGroupDtoSchema = z.object({
   showFolder: z.string().optional(),
   /** The reasons of its files, most frequent first. */
   reasons: z.array(reviewReasonCountSchema),
+  suggestedSeries: suggestedSeriesDtoSchema.optional(),
   first: sourceDtoSchema,
 })
 export type ReviewGroupDto = z.infer<typeof reviewGroupDtoSchema>
@@ -282,8 +294,14 @@ export const reviewGroupsPageSchema = pageSchema(reviewGroupDtoSchema).extend({
 })
 export type ReviewGroupsPage = z.infer<typeof reviewGroupsPageSchema>
 
-/** `GET /admin/sources/:id/review-group`: the files of that file's group, first file first. */
-export const reviewGroupFilesResponseSchema = z.object({ items: z.array(sourceDtoSchema) })
+/**
+ * `GET /admin/sources/:id/review-group`: the files of that file's group, first file first, and the
+ * show suggested for it.
+ */
+export const reviewGroupFilesResponseSchema = z.object({
+  items: z.array(sourceDtoSchema),
+  suggestedSeries: suggestedSeriesDtoSchema.optional(),
+})
 export type ReviewGroupFilesResponse = z.infer<typeof reviewGroupFilesResponseSchema>
 
 /** `POST /admin/sources/:id/reject-group`: the files hidden. */

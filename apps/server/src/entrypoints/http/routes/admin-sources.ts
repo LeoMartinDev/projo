@@ -26,7 +26,7 @@ import type { AppEnv } from '../context.ts'
 import { respondError } from '../errors.ts'
 import { noContent } from '../responses.ts'
 import { validate } from '../validation.ts'
-import { toReviewGroupDto, toSourceDto } from './sources-dto.ts'
+import { suggestedSeriesField, toReviewGroupDto, toSourceDto } from './sources-dto.ts'
 
 export const toAssignResponse = ({
   sourceIds,
@@ -100,7 +100,10 @@ export const adminSourceReviewRoutes = ({
     .get('/sources/:id/review-group', (c) => {
       const result = getReviewGroup({ sourceId: c.req.param('id') })
       if (!result.ok) return respondError(c, result.error)
-      const body: ReviewGroupFilesResponse = { items: result.value.files.map(toSourceDto) }
+      const body: ReviewGroupFilesResponse = {
+        items: result.value.files.map(toSourceDto),
+        ...suggestedSeriesField(result.value.suggestedSeries),
+      }
       return c.json(body, 200)
     })
     .post('/sources/:id/assign', validate('json', assignBodySchema), async (c) => {

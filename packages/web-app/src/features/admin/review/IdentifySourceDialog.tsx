@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import type { SourceDto } from '@projo/shared/api/libraries'
+import type { SourceDto, SuggestedSeriesDto } from '@projo/shared/api/libraries'
 import type { AssignBody } from '@projo/shared/api/metadata'
 
 import { api, request } from '../../../shared/api/client.ts'
@@ -10,26 +10,29 @@ import { Dialog } from '../../../shared/ui/Dialog.tsx'
 import { EmptyState } from '../../../shared/ui/states.tsx'
 import { IdentifyForm, IdentifySubmit } from '../identify/IdentifyForm.tsx'
 import { invalidateAfterIdentify } from '../identify/queries.ts'
-import { initialFromSource } from './parsed.ts'
-import { initialFromGroup } from './review-groups.ts'
+import { identifyInitial } from './review-groups.ts'
 
 /**
  * Identifies a file to review (§7.8). With `series`, the file is the first of a series group:
- * "It's an episode of…" on it takes the other files of the group along.
+ * "It's an episode of…" on it takes the other files of the group along. With `suggestion`, the
+ * show identified for its show folder is picked from the start.
  */
 export const IdentifySourceDialog = ({
   source,
   series = false,
+  suggestion,
   onClose,
 }: {
   source: SourceDto
   series?: boolean
+  suggestion?: SuggestedSeriesDto | undefined
   onClose: () => void
 }) => {
   const { t } = useTranslation()
   const formId = useId()
   const queryClient = useQueryClient()
-  const [ready, setReady] = useState(false)
+  const [initial] = useState(() => identifyInitial(source, { series, suggestion }))
+  const [ready, setReady] = useState(initial.suggested !== undefined)
   const [outcome, setOutcome] = useState<{ identified: number; left: number }>()
   const assign = useMutation({
     mutationFn: (body: AssignBody) =>
@@ -73,7 +76,7 @@ export const IdentifySourceDialog = ({
         <IdentifyForm
           formId={formId}
           modes={['movie', 'episode']}
-          initial={series ? initialFromGroup(source) : initialFromSource(source)}
+          initial={initial}
           {...(assign.isError ? { error: assign.error } : {})}
           onSelect={setReady}
           onSubmit={(body) => assign.mutate(body)}

@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { type FormEvent, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import type { SuggestedSeriesDto } from '@projo/shared/api/libraries'
 import type { AssignBody, TmdbSearchResult } from '@projo/shared/api/metadata'
 
 import { toApiFailure } from '../../../shared/api/failure.ts'
@@ -22,7 +23,14 @@ export type IdentifyInitial = {
   year?: number
   season?: number
   episode?: number
+  /** A show to offer first and pick from the start, outside the movie mode (§7.8). */
+  suggested?: SuggestedSeriesDto
 }
+
+type ResultRow = Pick<
+  TmdbSearchResult,
+  'tmdbId' | 'title' | 'originalTitle' | 'year' | 'overview' | 'posterPath'
+>
 
 const parseYear = (value: string): number | undefined => {
   const year = Number(value)
@@ -41,7 +49,7 @@ const useDebounced = (value: string, delayMs: number): string => {
   return debounced
 }
 
-const Poster = ({ result }: { result: TmdbSearchResult }) => {
+const Poster = ({ result }: { result: ResultRow }) => {
   const [failed, setFailed] = useState(false)
   return result.posterPath === undefined || failed ? (
     <span className="identify__poster identify__poster--empty" aria-hidden="true">
@@ -58,6 +66,62 @@ const Poster = ({ result }: { result: TmdbSearchResult }) => {
       height={69}
       onError={() => setFailed(true)}
     />
+  )
+}
+
+/** The TMDB titles to pick from, the suggested show (§7.8) first, marked. */
+const ResultList = ({
+  results,
+  selected,
+  suggestedId,
+  onPick,
+}: {
+  results: readonly ResultRow[]
+  selected: number | undefined
+  suggestedId?: number
+  onPick: (tmdbId: number) => void
+}) => {
+  const { t } = useTranslation()
+  return (
+    <ul className="identify__list" role="radiogroup" aria-label={t('admin.identify.results')}>
+      {results.map((result) => (
+        <li key={result.tmdbId}>
+          <button
+            type="button"
+            role="radio"
+            className="identify__row"
+            aria-checked={selected === result.tmdbId}
+            onClick={() => onPick(result.tmdbId)}
+          >
+            <Poster result={result} />
+            <span className="identify__text">
+              <span className="identify__title">{result.title}</span>
+              <span className="identify__meta">
+                {result.tmdbId === suggestedId ? (
+                  <span className="badge identify__suggested">
+                    {t('admin.identify.sameFolder')}
+                  </span>
+                ) : undefined}
+                {[
+                  result.year,
+                  result.originalTitle !== undefined && result.originalTitle !== result.title
+                    ? result.originalTitle
+                    : undefined,
+                ]
+                  .filter((part) => part !== undefined)
+                  .join(' · ')}
+              </span>
+              {result.overview === undefined ? undefined : (
+                <span className="identify__overview">{result.overview}</span>
+              )}
+            </span>
+            <span className="identify__check" aria-hidden="true">
+              <CheckIcon size={13} stroke={3} />
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -87,7 +151,9 @@ export const IdentifyForm = ({
   const [episodeText, setEpisodeText] = useState(
     initial.episode === undefined ? '' : String(initial.episode),
   )
-  const [selected, setSelectedState] = useState<number>()
+  const [selected, setSelectedState] = useState<number | undefined>(
+    initial.mode === 'movie' ? undefined : initial.suggested?.tmdbId,
+  )
   const setSelected = (tmdbId: number | undefined) => {
     setSelectedState(tmdbId)
     onSelect(tmdbId !== undefined)
@@ -97,7 +163,16 @@ export const IdentifyForm = ({
   const year = parseYear(useDebounced(yearText, 350))
   const searchKind = mode === 'movie' ? 'movie' : 'series'
   const search = useQuery(tmdbSearchQuery(searchKind, query, year))
-  const results = search.data?.items ?? []
+  const found = search.data?.items ?? []
+  const suggested = mode === 'movie' ? undefined : initial.suggested
+  // the suggested show first, with what the search found of it (poster, overview)
+  const results: ResultRow[] =
+    suggested === undefined
+      ? found
+      : [
+          found.find((result) => result.tmdbId === suggested.tmdbId) ?? suggested,
+          ...found.filter((result) => result.tmdbId !== suggested.tmdbId),
+        ]
   const picked = results.find((result) => result.tmdbId === selected)
 
   const pickMode = (next: IdentifyMode) => {
@@ -122,6 +197,17 @@ export const IdentifyForm = ({
 
   const keyMissing =
     search.isError && toApiFailure(search.error).code === 'metadata/tmdb_key_missing'
+
+  const searchError = (
+    <div className="identify__state identify__state--error">
+      <ErrorAlert error={search.error} />
+      {keyMissing ? (
+        <Link to="/admin/settings/metadata" className="button button--glass button--small">
+          {t('admin.identify.openSettings')}
+        </Link>
+      ) : undefined}
+    </div>
+  )
 
   return (
     <form id={formId} className="identify" onSubmit={submit} noValidate>
@@ -173,17 +259,20 @@ export const IdentifyForm = ({
       </div>
 
       <div className="identify__results well" aria-busy={search.isFetching}>
-        {query.length === 0 ? (
+        {suggested !== undefined ? (
+          <>
+            <ResultList
+              results={results}
+              selected={selected}
+              suggestedId={suggested.tmdbId}
+              onPick={setSelected}
+            />
+            {query.length > 0 && search.isError ? searchError : undefined}
+          </>
+        ) : query.length === 0 ? (
           <p className="identify__state">{t('admin.identify.prompt')}</p>
         ) : search.isError ? (
-          <div className="identify__state identify__state--error">
-            <ErrorAlert error={search.error} />
-            {keyMissing ? (
-              <Link to="/admin/settings/metadata" className="button button--glass button--small">
-                {t('admin.identify.openSettings')}
-              </Link>
-            ) : undefined}
-          </div>
+          searchError
         ) : search.isPending ? (
           <ul className="identify__list" aria-hidden="true">
             {[0, 1, 2, 3].map((index) => (
@@ -196,40 +285,7 @@ export const IdentifyForm = ({
         ) : results.length === 0 ? (
           <p className="identify__state">{t('admin.identify.noResults')}</p>
         ) : (
-          <ul className="identify__list" role="radiogroup" aria-label={t('admin.identify.results')}>
-            {results.map((result) => (
-              <li key={result.tmdbId}>
-                <button
-                  type="button"
-                  role="radio"
-                  className="identify__row"
-                  aria-checked={selected === result.tmdbId}
-                  onClick={() => setSelected(result.tmdbId)}
-                >
-                  <Poster result={result} />
-                  <span className="identify__text">
-                    <span className="identify__title">{result.title}</span>
-                    <span className="identify__meta">
-                      {[
-                        result.year,
-                        result.originalTitle !== undefined && result.originalTitle !== result.title
-                          ? result.originalTitle
-                          : undefined,
-                      ]
-                        .filter((part) => part !== undefined)
-                        .join(' · ')}
-                    </span>
-                    {result.overview === undefined ? undefined : (
-                      <span className="identify__overview">{result.overview}</span>
-                    )}
-                  </span>
-                  <span className="identify__check" aria-hidden="true">
-                    <CheckIcon size={13} stroke={3} />
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ResultList results={results} selected={selected} onPick={setSelected} />
         )}
       </div>
 

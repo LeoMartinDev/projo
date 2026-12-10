@@ -57,7 +57,10 @@ import {
 } from '../../infrastructure/sqlite/metadata-editing-repository.ts'
 import { createSqliteMetadataItemRepository } from '../../infrastructure/sqlite/metadata-item-repository.ts'
 import { createSqliteMetadataSettings } from '../../infrastructure/sqlite/metadata-settings-repository.ts'
-import { createSqliteReviewQueue } from '../../infrastructure/sqlite/review-queue.ts'
+import {
+  createSqliteIdentifiedEpisodes,
+  createSqliteReviewQueue,
+} from '../../infrastructure/sqlite/review-queue.ts'
 import { createSqliteSourceRepository } from '../../infrastructure/sqlite/source-repository.ts'
 import { createSqliteTmdbResponseStore } from '../../infrastructure/sqlite/tmdb-response-store.ts'
 import { createTmdbClient } from '../../infrastructure/tmdb/tmdb-client.ts'
@@ -189,6 +192,7 @@ export const buildMetadataModule = (
     items,
     sourceRepository,
     reviewQueue: createSqliteReviewQueue({ db }),
+    identifiedEpisodes: createSqliteIdentifiedEpisodes({ db }),
     libraryRepository,
     manualMatches,
     settings,

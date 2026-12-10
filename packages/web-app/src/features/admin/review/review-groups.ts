@@ -1,6 +1,11 @@
 import type { TFunction } from 'i18next'
 
-import type { ReviewGroupDto, ReviewReasonCount, SourceDto } from '@projo/shared/api/libraries'
+import type {
+  ReviewGroupDto,
+  ReviewReasonCount,
+  SourceDto,
+  SuggestedSeriesDto,
+} from '@projo/shared/api/libraries'
 
 import { formatNumber } from '../../../shared/format/format.ts'
 import type { IdentifyInitial } from '../identify/IdentifyForm.tsx'
@@ -97,6 +102,19 @@ export const initialFromGroup = (
     ...(parsed.season === undefined ? {} : { season: parsed.season }),
     ...(episode === undefined ? {} : { episode }),
   }
+}
+
+/**
+ * What the identify dialog opens on. With a show suggested for the file's show folder (§7.8):
+ * "It's an episode of" that show, picked, with the numbers read from the file name, so that one
+ * click identifies it (and, on a group's first file, takes the group along).
+ */
+export const identifyInitial = (
+  source: Pick<SourceDto, 'parsed' | 'displayTitle' | 'classification'>,
+  { series, suggestion }: { series: boolean; suggestion?: SuggestedSeriesDto | undefined },
+): IdentifyInitial => {
+  if (suggestion === undefined) return series ? initialFromGroup(source) : initialFromSource(source)
+  return { ...initialFromGroup(source), query: suggestion.title, suggested: suggestion }
 }
 
 /** Placeholder rows of an unfolding group: its files, a few at most. */

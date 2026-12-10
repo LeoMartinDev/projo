@@ -21,7 +21,11 @@ import type { SearchTmdb } from '../../application/metadata/search-tmdb.ts'
 import { sourceVersionOf } from '../../core/media/version.ts'
 import type { Source } from '../../core/source/source.ts'
 import { toLogEntryDto, toLogFilter } from '../http/routes/logs-dto.ts'
-import { toParsedNameDto, toReviewGroupHeader } from '../http/routes/sources-dto.ts'
+import {
+  suggestedSeriesField,
+  toParsedNameDto,
+  toReviewGroupHeader,
+} from '../http/routes/sources-dto.ts'
 import { defineTool, type McpTool } from './tool.ts'
 
 export type AssistantToolsDeps = {
@@ -118,7 +122,7 @@ export const buildAssistantTools = ({
   defineTool({
     name: 'list_review_queue',
     title: 'To review: list',
-    description: `The files projo could not identify on its own ("To review"), one entry per series group: the files to review of one show in one show folder of a library root go together (an identification of the first one with "an episode of" takes the others along, hide_source with wholeGroup hides them all); any other file (movie, unknown, episode without a number) is a group of its own. Per group: id (its first file), count of files, series (show name read from the names), showFolder (relative to the library root), reasons with their counts, and its first file (lowest season, then episode, then path): path relative to the library root, reason, what the file name parser understood, version, duration. total counts files; limit and cursor page groups; with reason, a group keeps only its files of that reason. get_review_source lists a group's files. Reasons: classification_ambiguous, no_match, ambiguous_match, episode_not_found, absolute_numbering, date_based, hint_conflict, no_episode_number. ${dataNote}`,
+    description: `The files projo could not identify on its own ("To review"), one entry per series group: the files to review of one show in one show folder of a library root go together (an identification of the first one with "an episode of" takes the others along, hide_source with wholeGroup hides them all); any other file (movie, unknown, episode without a number) is a group of its own. Per group: id (its first file), count of files, series (show name read from the names), showFolder (relative to the library root), reasons with their counts, suggestedSeries when set (the TMDB show, tmdbId, title and year, that the already identified episode files of the same show folder and library root are all linked to: usually the right target, as an episode keeping its file name numbers; still check it), and its first file (lowest season, then episode, then path): path relative to the library root, reason, what the file name parser understood, version, duration. total counts files; limit and cursor page groups; with reason, a group keeps only its files of that reason. get_review_source lists a group's files. Reasons: classification_ambiguous, no_match, ambiguous_match, episode_not_found, absolute_numbering, date_based, hint_conflict, no_episode_number. ${dataNote}`,
     input: z.object({
       libraryId: z.string().min(1).optional(),
       reason: reviewReasonSchema.optional(),
@@ -134,8 +138,9 @@ export const buildAssistantTools = ({
       })
       return ok({
         total: page.total,
-        items: page.items.map(({ group, first, library }) => ({
+        items: page.items.map(({ group, first, library, suggestedSeries }) => ({
           ...toReviewGroupHeader(group),
+          ...suggestedSeriesField(suggestedSeries),
           first: sourceView({ source: first, library }),
         })),
         ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }),
@@ -146,18 +151,20 @@ export const buildAssistantTools = ({
   defineTool({
     name: 'get_review_source',
     title: 'To review: one file',
-    description: `One file with the items it currently sits under, the files of its series group (seriesGroup, first file first: those assign_source takes along when the first is identified as an episode keeping its numbers, and those hide_source with wholeGroup hides; empty for a file no longer to review), and the other files to review of its folder outside that group (sameFolderToReview). ${dataNote}`,
+    description: `One file with the items it currently sits under, the files of its series group (seriesGroup, first file first: those assign_source takes along when the first is identified as an episode keeping its numbers, and those hide_source with wholeGroup hides; empty for a file no longer to review), the other files to review of its folder outside that group (sameFolderToReview), and suggestedSeries as in list_review_queue (for a file still to review). ${dataNote}`,
     input: z.object({ sourceId: z.string().min(1) }),
     annotations: { readOnlyHint: true },
     run: ({ sourceId }) => {
       const found = getReviewSource({ sourceId })
       if (!found.ok) return found
-      const { source, library, items, seriesGroup, sameFolderToReview } = found.value
+      const { source, library, items, seriesGroup, sameFolderToReview, suggestedSeries } =
+        found.value
       return ok({
         source: sourceView({ source, library }),
         items,
         seriesGroup: seriesGroup.map(otherFileView),
         sameFolderToReview: sameFolderToReview.map(otherFileView),
+        ...suggestedSeriesField(suggestedSeries),
       })
     },
   }),

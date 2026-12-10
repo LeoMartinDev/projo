@@ -7,7 +7,10 @@ import {
   library,
   source,
 } from '../../../test/support/assistant-fakes.ts'
-import { inMemoryReviewQueue } from '../../../test/support/review-queue-fakes.ts'
+import {
+  inMemoryIdentifiedEpisodes,
+  inMemoryReviewQueue,
+} from '../../../test/support/review-queue-fakes.ts'
 import type { LinkedItemInfo } from '../../core/metadata/linking.ts'
 import { getReviewSourceFactory } from './get-review-source.ts'
 
@@ -22,7 +25,7 @@ const rows = [
   source('other-library', { relativePath: 'Ours/Season 1/e5.mkv', libraryId: 'lib-2' }),
 ]
 
-const items: LinkedItemInfo[] = [
+const items: (LinkedItemInfo & { title?: string; year?: number })[] = [
   { id: 'show', kind: 'series' },
   { id: 'season', kind: 'season', parentId: 'show', seasonNumber: 1 },
   { id: 'season-2', kind: 'season', parentId: 'show', seasonNumber: 2 },
@@ -30,6 +33,9 @@ const items: LinkedItemInfo[] = [
   { id: 'episode-2', kind: 'episode', parentId: 'season', seasonNumber: 1, episodeNumber: 2 },
   { id: 'episode-9', kind: 'episode', parentId: 'season-2', seasonNumber: 2, episodeNumber: 1 },
   { id: 'episode-3', kind: 'episode', parentId: 'season', seasonNumber: 1, episodeNumber: 3 },
+  { id: 'tmdb-show', kind: 'series', tmdbId: 99, title: 'Ours', year: 2021 },
+  { id: 'tmdb-season', kind: 'season', parentId: 'tmdb-show', seasonNumber: 1 },
+  { id: 'tmdb-e4', kind: 'episode', parentId: 'tmdb-season', seasonNumber: 1, episodeNumber: 4 },
 ]
 const links = [
   { itemId: 'episode', sourceId: 'e1' },
@@ -37,18 +43,22 @@ const links = [
   { itemId: 'episode-2', sourceId: 'e2' },
   { itemId: 'episode-9', sourceId: 'e9' },
   { itemId: 'episode-3', sourceId: 'other-root' },
+  { itemId: 'tmdb-e4', sourceId: 'done' },
 ]
 
 const { sources } = inMemorySources(rows)
 
+const graph = {
+  sources: () => rows,
+  item: (id: string) => items.find((item) => item.id === id),
+  linksOf: (sourceId: string) =>
+    links.filter((link) => link.sourceId === sourceId).map((link) => link.itemId),
+}
+
 const getReviewSource = getReviewSourceFactory({
   sources,
-  reviewQueue: inMemoryReviewQueue({
-    sources: () => rows,
-    item: (id) => items.find((item) => item.id === id),
-    linksOf: (sourceId) =>
-      links.filter((link) => link.sourceId === sourceId).map((link) => link.itemId),
-  }),
+  reviewQueue: inMemoryReviewQueue(graph),
+  identifiedEpisodes: inMemoryIdentifiedEpisodes(graph),
   libraries: { list: () => [library('lib-1', 'Shows')] },
   items: inMemoryItems({ items, links }),
   visibleItems: {
@@ -69,6 +79,19 @@ test('describes the file, the items it sits under, its series group and its fold
   ])
   expect(result.value.seriesGroup.map((other) => other.id)).toEqual(['e1', 'e2', 'e9'])
   expect(result.value.sameFolderToReview.map((other) => other.id)).toEqual(['extra'])
+})
+
+test('suggests the show identified for the other episode files of its show folder (§7.8)', () => {
+  const ours = { tmdbId: 99, title: 'Ours', year: 2021 }
+  const suggested = (sourceId: string) => {
+    const result = getReviewSource({ sourceId })
+    return result.ok ? result.value.suggestedSeries : 'error'
+  }
+  expect(suggested('e1')).toEqual(ours)
+  expect(suggested('extra')).toEqual(ours)
+  expect(suggested('other-root')).toBeUndefined()
+  expect(suggested('other-show')).toBeUndefined()
+  expect(suggested('done')).toBeUndefined()
 })
 
 test('a file alone is its own group', () => {

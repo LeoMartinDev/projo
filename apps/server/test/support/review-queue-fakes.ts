@@ -1,6 +1,7 @@
 import type { LinkedItemInfo } from '../../src/core/metadata/linking.ts'
 import type { ReviewCandidate, ReviewQueue } from '../../src/core/source/review-groups.ts'
 import { awaitsReview } from '../../src/core/source/review-groups.ts'
+import type { IdentifiedEpisodes } from '../../src/core/source/series-suggestion.ts'
 import type { Source } from '../../src/core/source/source.ts'
 
 type ReviewSource = Pick<
@@ -8,7 +9,7 @@ type ReviewSource = Pick<
   'id' | 'libraryId' | 'rootId' | 'relativePath' | 'state' | 'matchState' | 'reviewReason'
 >
 
-type Item = LinkedItemInfo & { title?: string }
+type Item = LinkedItemInfo & { title?: string; year?: number }
 
 // SQLite ascending order: an absent number first
 const ascending = (a: number | undefined, b: number | undefined): number =>
@@ -69,3 +70,45 @@ export const inMemoryReviewQueue = ({
         }),
   }
 }
+
+/**
+ * In-memory `IdentifiedEpisodes` over the same sources, items and links, like the SQLite adapter:
+ * the `matched` and `manual` files of a root under a folder, one row per episode of a TMDB show.
+ */
+export const inMemoryIdentifiedEpisodes = ({
+  sources,
+  item,
+  linksOf,
+}: {
+  sources: () => Iterable<ReviewSource>
+  item: (id: string) => Item | undefined
+  linksOf: (sourceId: string) => readonly string[]
+}): IdentifiedEpisodes => ({
+  under: ({ rootId, folder }) =>
+    [...sources()]
+      .filter(
+        (source) =>
+          source.rootId === rootId &&
+          (folder === '' || source.relativePath.startsWith(`${folder}/`)) &&
+          (source.matchState === 'matched' || source.matchState === 'manual'),
+      )
+      .flatMap((source) =>
+        linksOf(source.id).flatMap((id) => {
+          const episode = item(id)
+          if (episode?.kind !== 'episode' || episode.parentId === undefined) return []
+          const showId = item(episode.parentId)?.parentId
+          const show = showId === undefined ? undefined : item(showId)
+          if (show?.kind !== 'series' || show.tmdbId === undefined) return []
+          return [
+            {
+              relativePath: source.relativePath,
+              series: {
+                tmdbId: show.tmdbId,
+                title: show.title ?? '',
+                ...(show.year === undefined ? {} : { year: show.year }),
+              },
+            },
+          ]
+        }),
+      ),
+})

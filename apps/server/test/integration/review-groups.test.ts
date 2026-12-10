@@ -171,6 +171,32 @@ describe('"To review" by series group (§7.8)', () => {
     expect(await identified.json()).toMatchObject({ error: { code: 'source/not_to_review' } })
   })
 
+  test('suggests the show already identified for the other files of the show folder', async () => {
+    await world.setKey()
+    seed()
+    const before = await getJson<ReviewGroupsPage>('/sources/review-groups')
+    expect(before.items.flatMap((group) => group.suggestedSeries ?? [])).toEqual([])
+
+    const assigned = await world.request('/sources/s02-e01/assign', {
+      method: 'POST',
+      json: { kind: 'episode', seriesTmdbId: 136315 },
+    })
+    expect(assigned.status).toBe(200)
+    const theBear = { tmdbId: 136315, title: 'The Bear', year: 2022 }
+    const page = await getJson<ReviewGroupsPage>('/sources/review-groups')
+    expect(page.items.map((group) => [group.id, group.suggestedSeries?.tmdbId ?? 'none'])).toEqual([
+      ['s06-dune', 'none'],
+      ['s05-copy', 'none'],
+      ['s03-special', 136315],
+      ['s01-e09', 136315],
+    ])
+    expect(page.items.find((group) => group.id === 's01-e09')?.suggestedSeries).toEqual(theBear)
+    const files = await getJson<ReviewGroupFilesResponse>('/sources/s01-e09/review-group')
+    expect(files.suggestedSeries).toEqual(theBear)
+    const elsewhere = await getJson<ReviewGroupFilesResponse>('/sources/s05-copy/review-group')
+    expect(elsewhere.suggestedSeries).toBeUndefined()
+  })
+
   test('hiding a group hides its files to review in one go, nothing else', async () => {
     seed()
     world.db.$client.query("UPDATE sources SET state = 'missing' WHERE id = 's01-e09'").run()
