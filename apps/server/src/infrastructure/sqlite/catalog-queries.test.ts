@@ -462,7 +462,7 @@ describe('progress queries', () => {
   })
 })
 
-describe('§7.8 placeholders: local titles whose files are all to review', () => {
+describe('§7.8 placeholders: local titles whose files are all to review, beside an identified title', () => {
   const toReview = (sourceId: string) =>
     db
       .update(sources)
@@ -475,6 +475,14 @@ describe('§7.8 placeholders: local titles whose files are all to review', () =>
       .set({ matchState: 'matched', reviewReason: null })
       .where(eq(sources.id, sourceId))
       .run()
+
+  const inFolder = (folder: string, sourceIds: string[]) => {
+    for (const id of sourceIds)
+      db.update(sources)
+        .set({ relativePath: `${folder}${id}.mkv` })
+        .where(eq(sources.id, id))
+        .run()
+  }
 
   const listed = (kind: 'movie' | 'series', scope: VisibilityScope = everything) =>
     titles(repo.listTopLevel({ kind, sort: 'title', order: 'asc', limit: 30, scope }))
@@ -499,6 +507,10 @@ describe('§7.8 placeholders: local titles whose files are all to review', () =>
     movie('heat', { title: 'Heat Local', genres: ['crime'] })
     toReview('f-heat')
     movie('kept', { title: 'Heat Kept' })
+    identified('f-gangs-s1e1')
+    identified('f-kept')
+    inFolder('Gangs of London S01/', ['f-gangs-s1e1', 'f-gangs-local-s1e10', 'f-gangs-local-s1e11'])
+    inFolder('Heat (1995)/', ['f-kept', 'f-heat'])
   })
 
   test('left out of the lists, the recently added row and the search, for every scope', () => {
@@ -533,7 +545,23 @@ describe('§7.8 placeholders: local titles whose files are all to review', () =>
 
   test('a title with a TMDB id stays listed with files to review', () => {
     toReview('f-gangs-s1e1')
-    expect(listed('series')).toEqual(['gangs'])
+    expect(listed('series')).toContain('gangs')
+  })
+
+  test('a local title alone in its folder, or at the root, stays listed: TMDB does not know it', () => {
+    seedSeries(db, { id: 'unknown', title: 'Brackenmoor', episodes: [[1, 1]] })
+    toReview('f-unknown-s1e1')
+    inFolder('Brackenmoor/', ['f-unknown-s1e1'])
+    movie('loose', { title: 'Loose Local' })
+    toReview('f-loose')
+    expect(listed('series')).toEqual(['gangs', 'unknown'])
+    expect(listed('movie')).toEqual(['kept', 'loose'])
+    expect(found('brackenmoor')).toEqual(['unknown'])
+  })
+
+  test('the identified file of the folder gone, the local title is listed again', () => {
+    db.update(sources).set({ state: 'missing' }).where(eq(sources.id, 'f-kept')).run()
+    expect(listed('movie')).toEqual(['heat'])
   })
 
   test('a library without a TMDB key keeps its local titles: files left unmatched', () => {

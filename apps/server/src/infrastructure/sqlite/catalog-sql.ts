@@ -78,6 +78,18 @@ export const hasReadySource = (
 /** A file that is not to review (§7.8): the condition `hasReadySource` adds for a placeholder. */
 const notToReview = sql` AND +s.match_state <> 'needs_review'`
 
+/** The folder of `s` (`a/b/` for `a/b/c.mkv`, empty at the root of its library root). */
+const folderOf = (alias: string): SQL =>
+  sql.raw(`rtrim(${alias}.relative_path, replace(${alias}.relative_path, '/', ''))`)
+
+/**
+ * A file to review that sits in a folder (not the root of its library root) holding a ready file
+ * identified on TMDB (`matched` or `manual`): the stray of a title already in the catalogue
+ * (§7.8). The range on `relative_path` keeps to the unique index of `(root_id, relative_path)`:
+ * every path under `a/b/` sorts between `a/b/` and `a/b0` (`/` is the character before `0`).
+ */
+const strayOfIdentifiedFolder = sql` AND +s.match_state = 'needs_review' AND ${folderOf('s')} <> '' AND EXISTS (SELECT 1 FROM sources n WHERE n.root_id = s.root_id AND n.relative_path >= ${folderOf('s')} AND n.relative_path < substr(${folderOf('s')}, 1, length(${folderOf('s')}) - 1) || '0' AND ${folderOf('n')} = ${folderOf('s')} AND +n.state = 'ready' AND +n.match_state IN ('matched', 'manual'))`
+
 export const episodeVisible = (alias: string, scope: VisibilityScope): SQL =>
   hasReadySource(ref(alias, 'id'), scope, episodeRating(alias))
 
@@ -102,14 +114,16 @@ export const visible = (scope: VisibilityScope): SQL => visibleAs('items', scope
 
 /**
  * A placeholder (§7.8): a movie or a show without a TMDB id whose ready files in the scope are all
- * to review (`needs_review`), the local title a file waits under until the admin identifies it.
- * Cheap for a TMDB title (its `tmdb_id` decides first). A season or an episode is never one.
+ * to review (`needs_review`), one of them in a folder that holds a file identified on TMDB: the
+ * local title a stray file of an identified title waits under until the admin identifies it. A
+ * local title alone in its folder (unknown to TMDB) stays listed. Cheap for a TMDB title (its
+ * `tmdb_id` decides first). A season or an episode is never one.
  */
 export const placeholderAs = (alias: string, scope: VisibilityScope): SQL => {
   const id = ref(alias, 'id')
   return sql`(${ref(alias, 'tmdb_id')} IS NULL AND (CASE ${ref(alias, 'kind')}
-  WHEN 'movie' THEN NOT ${hasReadySource(id, scope, ratingColumns(alias), notToReview)}
-  WHEN 'series' THEN NOT EXISTS (SELECT 1 FROM ${visibleEpisodesOfSeries(alias, scope, notToReview)})
+  WHEN 'movie' THEN NOT ${hasReadySource(id, scope, ratingColumns(alias), notToReview)} AND ${hasReadySource(id, scope, ratingColumns(alias), strayOfIdentifiedFolder)}
+  WHEN 'series' THEN NOT EXISTS (SELECT 1 FROM ${visibleEpisodesOfSeries(alias, scope, notToReview)}) AND EXISTS (SELECT 1 FROM ${visibleEpisodesOfSeries(alias, scope, strayOfIdentifiedFolder)})
   ELSE 0 END))`
 }
 
