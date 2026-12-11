@@ -438,7 +438,8 @@ describe.skipIf(!hasFfmpeg())('transcode cut on the source keyframes (real ffmpe
     }
     // The decoder shows an AVI's pictures one frame late (B-frame delay). A run from the start of
     // the file keeps that delay on its first picture with ffmpeg 7.1 (the image's), not with 6.x:
-    // at most one frame, and only there; every other segment starts on its planned cut.
+    // at most one frame, and only there; every other segment starts on its planned cut, and the
+    // last picture is at 22 s with both.
     const delay = fragmentStarts(init, all[0] ?? '')[0] ?? NaN
     expect(delay).toBeGreaterThanOrEqual(0)
     expect(delay).toBeLessThan(1 / 24 + 1e-3)
@@ -447,7 +448,7 @@ describe.skipIf(!hasFfmpeg())('transcode cut on the source keyframes (real ffmpe
       expect(fragmentStarts(init, segment)[0]).toBeCloseTo(segments[i]?.startS ?? NaN, 3)
     }
     expect(await decodesCleanly(glue(dir, 'xvid.mp4', [init, ...all]))).toBe(true)
-    expectContinuous(init, all, delay, 22 + 1 / 24 + delay)
+    expectContinuous(init, all, delay, 22 + 1 / 24)
   })
 })
 
