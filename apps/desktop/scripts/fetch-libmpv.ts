@@ -31,14 +31,16 @@ type Build = {
 const lib = join(import.meta.dir, '..', 'src-tauri', 'lib')
 
 const windows = (): Build => {
-  const release = '2026-11-05-3138fc8eea'
-  const asset = 'mpv-dev-lgpl-x86_64-20261105-git-3138fc8eea.7z'
+  // zhongfly/mpv-winbuild keeps only recent nightlies and deletes older releases: a 404 here
+  // means this pin is gone upstream — re-pin it.
+  const release = '2026-12-17-af46702b05'
+  const asset = 'mpv-dev-lgpl-x86_64-20261217-git-af46702b05.7z'
   return {
     url: `https://github.com/zhongfly/mpv-winbuild/releases/download/${release}/${asset}`,
-    archiveSha256: '619412d7c73c583e189982ed32cf853b951e7672cef0cbd7151d02088d792469',
+    archiveSha256: '8731bbbfa08b2359b45eb53579ac22e37c1637cbf1bcdafd10f423db8ff1f61c',
     root: '',
     libraries: {
-      'libmpv-2.dll': '173331d5da96c948c9aaf8860b1b8083d2b1991529dc56842da561ecb0593930',
+      'libmpv-2.dll': '47e91ba3beb236414e1567e6c87d4f99b664ec1de9823f837fbdf90e197df0dc',
     },
     extract: (archive, into) => [
       join(process.env['SystemRoot'] ?? 'C:\\Windows', 'System32', 'tar.exe'),
