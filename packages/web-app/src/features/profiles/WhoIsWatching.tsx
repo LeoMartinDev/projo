@@ -8,7 +8,7 @@ import type { ProfileDto } from '@projo/shared/api/profiles'
 
 import { PlusIcon } from '../../shared/ui/icons.tsx'
 import { LockSmallIcon, PencilIcon } from '../../shared/ui/media-icons.tsx'
-import { canManageAccount } from '../../shared/session/active-profile.ts'
+import { canManageAccount, isDemoAccount } from '../../shared/session/active-profile.ts'
 import { safeRedirect } from '../../shared/session/safe-redirect.ts'
 import { ErrorAlert, ErrorState } from '../../shared/ui/states.tsx'
 import { Avatar } from '../shell/Avatar.tsx'
@@ -30,7 +30,8 @@ export const WhoIsWatching = ({
   redirectTo?: string
 }) => {
   const { t } = useTranslation()
-  const canManage = canManageAccount(me)
+  // The demo account is read-only (§30.5): no profile management, only switching.
+  const canManage = canManageAccount(me) && !isDemoAccount(me)
   const manage = manageRequested && canManage
   const navigate = useNavigate()
   const profiles = useQuery({ ...profilesQuery, initialData: { items: me.profiles } })

@@ -69,6 +69,10 @@
     "code": "Code",
     "codeSubmit": "Se connecter"
   },
+  "demo": {
+    "try": "Essayer la démo",
+    "banner": "projo démo — installez-le chez vous"
+  },
   "setup": {
     "stepOf": "Étape {{step}} sur {{total}} · {{name}}",
     "steps": {
@@ -1755,6 +1759,8 @@
     "db/open_failed": "La base de données ne s’ouvre pas.",
     "db/migration_failed": "La mise à jour de la base de données a échoué.",
     "db/backup_failed": "La sauvegarde de la base de données a échoué.",
+    "demo/read_only": "Le compte de démonstration est en lecture seule : cette action est désactivée.",
+    "demo/account_unavailable": "Le compte de démonstration n’est pas disponible.",
     "db/export_failed": "L’export de la base de données a échoué.",
     "fs/invalid_path": "Chemin invalide.",
     "fs/path_not_found": "Ce dossier n’existe pas.",

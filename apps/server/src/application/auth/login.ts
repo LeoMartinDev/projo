@@ -8,6 +8,7 @@ import { describeUserAgent } from '../../core/auth/user-agent.ts'
 import type { Logger } from '../../core/logger.ts'
 import type { ProfileRepository } from '../../core/profile/profile.ts'
 import type { OpenSession } from './open-session.ts'
+import { loginRateLimitKeys } from './shared/login-rate-limit.ts'
 
 type Deps = {
   accountRepository: AccountRepository
@@ -30,11 +31,6 @@ export type LoginInput = {
 export type LoginError = AppError<
   'auth/invalid_credentials' | 'auth/rate_limited' | 'auth/account_disabled'
 >
-
-export const loginRateLimitKeys = ({ ip, username }: { ip: string; username: string }) => ({
-  ip: `login:ip:${ip}`,
-  username: `login:user:${username.toLowerCase()}`,
-})
 
 export const loginFactory = ({
   accountRepository,

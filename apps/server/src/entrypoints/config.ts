@@ -9,6 +9,8 @@ export type Config = {
   dataDir: string
   trustProxy: boolean
   logLevel: LogLevel
+  /** Username of the demo account (§30); demo mode is off without it. */
+  demoAccount?: string
 }
 
 const booleanFromEnv = z
@@ -20,6 +22,8 @@ const envSchema = z.object({
   DATA_DIR: z.string().min(1).default('/data'),
   TRUST_PROXY: booleanFromEnv.default(false),
   LOG_LEVEL: z.enum(logLevels).default('info'),
+  // Any text: a name that matches no account only turns demo mode off, with a warning (§30.2).
+  DEMO_ACCOUNT: z.string().trim().min(1).max(64).optional(),
 })
 
 export const loadConfig = (
@@ -30,6 +34,7 @@ export const loadConfig = (
     DATA_DIR: env['DATA_DIR'] || undefined,
     TRUST_PROXY: env['TRUST_PROXY']?.toLowerCase() || undefined,
     LOG_LEVEL: env['LOG_LEVEL']?.toLowerCase() || undefined,
+    DEMO_ACCOUNT: env['DEMO_ACCOUNT']?.trim() || undefined,
   })
   if (!parsed.success) {
     return err(
@@ -43,5 +48,6 @@ export const loadConfig = (
     dataDir: parsed.data.DATA_DIR,
     trustProxy: parsed.data.TRUST_PROXY,
     logLevel: parsed.data.LOG_LEVEL,
+    ...(parsed.data.DEMO_ACCOUNT === undefined ? {} : { demoAccount: parsed.data.DEMO_ACCOUNT }),
   })
 }

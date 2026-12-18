@@ -1,0 +1,34 @@
+@import '@projo/design/media.css';
+
+/* A discreet line above every page of the demo account (§30.5); never over the player. */
+.demo-banner {
+  position: fixed;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 190;
+  max-width: calc(100% - 32px);
+  padding: 6px 14px;
+  border-radius: var(--radius-pill);
+  background: var(--material-glass);
+  -webkit-backdrop-filter: var(--blur-glass-dim);
+  backdrop-filter: var(--blur-glass-dim);
+  box-shadow: var(--shadow-glass);
+  color: var(--color-text-muted-strong);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transform: translateX(-50%);
+}
+
+.demo-banner:hover {
+  color: var(--color-text-strong);
+}
+
+/* Above the floating tab bar of an installed phone. */
+@media (--compact) and (not (--in-browser)) {
+  .demo-banner {
+    bottom: calc(max(10px, env(safe-area-inset-bottom) - 16px) + 76px);
+  }
+}

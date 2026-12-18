@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 
-import { canAdminister, canManageAccount, type MeResponse } from './auth.ts'
+import { canAdminister, canManageAccount, isDemoAccount, type MeResponse } from './auth.ts'
 import type { ProfileDto } from './profiles.ts'
 
 const profile = (id: string, restricted = false): ProfileDto => ({
@@ -42,4 +42,9 @@ test('a restricted profile does neither (§14)', () => {
 test('without an active profile, an account with a restricted profile acts as it', () => {
   expect(canManageAccount(me())).toBe(false)
   expect(canAdminister(me())).toBe(false)
+})
+
+test('the demo account says so, an older server never does (§30.4)', () => {
+  expect(isDemoAccount(me('adult'))).toBe(false)
+  expect(isDemoAccount({ ...me('adult'), demoAccount: true })).toBe(true)
 })
