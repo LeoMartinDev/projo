@@ -69,6 +69,10 @@
     "code": "Code",
     "codeSubmit": "Connect"
   },
+  "demo": {
+    "try": "Try the demo",
+    "banner": "projo demo — install it at home"
+  },
   "setup": {
     "stepOf": "Step {{step}} of {{total}} · {{name}}",
     "steps": {
@@ -1755,6 +1759,8 @@
     "db/open_failed": "The database cannot be opened.",
     "db/migration_failed": "The database upgrade failed.",
     "db/backup_failed": "The database backup failed.",
+    "demo/read_only": "The demo account is read-only: this action is disabled.",
+    "demo/account_unavailable": "The demo account is not available.",
     "db/export_failed": "The database export failed.",
     "fs/invalid_path": "Invalid path.",
     "fs/path_not_found": "This folder does not exist.",

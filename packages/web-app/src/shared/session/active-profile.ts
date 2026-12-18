@@ -6,4 +6,9 @@ export const setActiveProfileId = (id: string | undefined): void => {
   activeProfileId = id
 }
 
-export { canAdminister, canManageAccount, pickActiveProfile } from '@projo/shared/api/auth'
+export {
+  canAdminister,
+  canManageAccount,
+  isDemoAccount,
+  pickActiveProfile,
+} from '@projo/shared/api/auth'

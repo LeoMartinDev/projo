@@ -99,7 +99,7 @@ const buildApp = (logger: Logger = silentLogger) => {
   })
   return createHttpApp({
     api,
-    health: { version: '1.2.3', runtime: '0.1.0' },
+    health: { version: '1.2.3', runtime: '0.1.0', demo: () => false },
     logger,
     ids: createUuidV7Generator({ clock: createManualClock() }),
     webFiles: createStaticFiles({ root: web.path }),

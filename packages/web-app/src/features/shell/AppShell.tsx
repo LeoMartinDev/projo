@@ -12,6 +12,7 @@ import { useAppInstall } from '../../shared/app-install/use-app-install.ts'
 import {
   canAdminister,
   canManageAccount,
+  isDemoAccount,
   pickActiveProfile,
 } from '../../shared/session/active-profile.ts'
 import { sessionQuery, signedOut } from '../../shared/session/session.ts'
@@ -73,6 +74,8 @@ const AccountMenu = ({ me }: { me: MeResponse }) => {
   const name = profile?.name ?? me.account.username
   const install = useAppInstall()
   const [installSteps, setInstallSteps] = useState(false)
+  // The demo account is read-only (§30.5): account and profile settings are hidden.
+  const demo = isDemoAccount(me)
   return (
     <>
       <button
@@ -95,11 +98,13 @@ const AccountMenu = ({ me }: { me: MeResponse }) => {
           <SwitchProfileIcon />
           {t('shell.switchProfile')}
         </Link>
-        <Link to="/settings/profile" className="menu__item" onClick={closePopover}>
-          <SlidersIcon />
-          {t('shell.profileSettings')}
-        </Link>
-        {canManageAccount(me) ? (
+        {demo ? undefined : (
+          <Link to="/settings/profile" className="menu__item" onClick={closePopover}>
+            <SlidersIcon />
+            {t('shell.profileSettings')}
+          </Link>
+        )}
+        {!demo && canManageAccount(me) ? (
           <Link to="/settings/account" className="menu__item" onClick={closePopover}>
             <DevicesIcon />
             {t('shell.account')}

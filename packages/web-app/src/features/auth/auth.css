@@ -43,6 +43,24 @@ html:has(.auth) {
   padding: 112px clamp(16px, 6vw, 96px) 56px;
 }
 
+.auth__column {
+  display: flex;
+  flex: 0 1 440px;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.auth__demo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.auth__demo .auth__submit {
+  margin-top: 0;
+}
+
 .auth__panel {
   display: flex;
   flex: 0 1 440px;

@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test'
 import { sampleAccount } from '../../../test/support/auth.ts'
 import { createAuthWorld as setup } from '../../../test/support/auth-world.ts'
 import { sessionLifetimeMs } from '../../core/auth/session.ts'
-import { loginRateLimitKeys } from './login.ts'
+import { loginRateLimitKeys } from './shared/login-rate-limit.ts'
 
 const password = 'correct horse battery'
 

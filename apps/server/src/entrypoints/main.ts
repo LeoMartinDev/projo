@@ -230,7 +230,7 @@ export const startProjo = ({
   const app = createHttpApp({
     api,
     root: [assistants.mcpRoutes, assistants.oauthRoutes],
-    health: { version, runtime },
+    health: { version, runtime, demo: auth.demoMode },
     logger,
     ids: platform.ids,
     webFiles: createStaticFiles({ root: appPaths.webDir }),

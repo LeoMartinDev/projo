@@ -330,6 +330,7 @@ Environment variables, the only ones:
 | `DATA_DIR` | `/data` | volume root |
 | `TRUST_PROXY` | `false` | honour `X-Forwarded-*` (behind a reverse proxy) |
 | `LOG_LEVEL` | `info` | log level |
+| `DEMO_ACCOUNT` | unset | username of the account visitors sign in with in one click, read-only (§30) |
 
 Everything else (server name, language, TMDB key, transcoding, updates, segment providers) lives in the `settings` table and is set in the admin.
 
@@ -1051,7 +1052,7 @@ Bun script in the image (`runtime/supervisor/main.ts`, no npm dependency), start
 | Domain | Endpoints |
 |---|---|
 | Setup | `GET /setup/status`, `POST /setup` |
-| Auth | `POST /auth/login` (`token: true` → bearer, §14; required from a desktop origin, §20), `POST /auth/logout`, `GET /auth/me` (`mediaKey` for a bearer session, §20), `POST /auth/tokens`, `POST /auth/pairings`, `POST /auth/pairings/claim`, `GET /auth/sessions`, `DELETE /auth/sessions/:id`, `POST /auth/password`, `GET /invitations/:token`, `POST /invitations/:token/accept` |
+| Auth | `POST /auth/login` (`token: true` → bearer, §14; required from a desktop origin, §20), `POST /auth/logout`, `GET /auth/me` (`mediaKey` for a bearer session, §20), `POST /auth/tokens`, `POST /auth/pairings`, `POST /auth/pairings/claim`, `GET /auth/sessions`, `DELETE /auth/sessions/:id`, `POST /auth/password`, `POST /auth/demo` (§30; 404 when demo mode is off), `GET /invitations/:token`, `POST /invitations/:token/accept` |
 | Profiles | `GET/POST /profiles`, `PATCH/DELETE /profiles/:id`, `POST /profiles/:id/verify-pin`, `POST /profiles/:id/select` |
 | Catalogue | `GET /home`, `GET /home/categories?cursor=` (a batch of §13.3 category rows, `total` and `nextCursor`), `GET /home/categories/:category?cursor=&limit=` (`anime` or a genre id: a page of the titles of a §13.3 category page), `GET /movies`, `GET /series`, `GET /items/:id`, `GET /items/:id/children`, `GET /search?q=`, `GET /images/:id`, `GET /genres` (ids of the genres present, unsorted, and year bounds `years: { min, max }`) |
 | Progress | `PUT /items/:id/progress`, `POST /items/:id/watched`, `DELETE /items/:id/watched`, `POST /items/:id/hide-from-continue`, `GET/POST/DELETE /watchlist/:itemId` |
@@ -1062,7 +1063,7 @@ Bun script in the image (`runtime/supervisor/main.ts`, no npm dependency), start
 | Admin accounts | `GET/POST /admin/accounts`, `PATCH/DELETE /admin/accounts/:id`, `POST /admin/accounts/:id/reset-password`, `POST /admin/accounts/:id/revoke-sessions`, `POST /admin/accounts/:id/profiles`, `GET/POST/DELETE /admin/invitations` |
 | Admin operations | `GET /admin/playback/sessions`, `DELETE /admin/playback/sessions/:id`, `GET/PATCH /admin/settings`, `GET /admin/jobs`, `POST /admin/jobs/:id/retry`, `POST /admin/jobs/:id/cancel`, `GET /admin/logs` (filters `level`, `from`, `to`, `q`, cursor), `GET /admin/logs/export` (same filters, NDJSON), `GET /admin/notifications`, `POST /admin/notifications/:id/read`, `POST /admin/notifications/read` (body `{ kind? }`: marks every unread notification read, or those of that kind; 204), `GET /admin/updates`, `POST /admin/updates/check`, `POST /admin/updates/apply`, `POST /admin/updates/rollback`, `GET /admin/stats`, `GET /admin/storage`, `POST /admin/db/export`, `POST /admin/images/optimize` |
 | Admin assistants | `GET/POST /admin/assistant-tokens`, `DELETE /admin/assistant-tokens/:id` (§27.3) |
-| System | `GET /health` (outside the prefix, no auth, CORS for the desktop origins: `{ status, version, runtime }`) |
+| System | `GET /health` (outside the prefix, no auth, CORS for the desktop origins: `{ status, version, runtime, demo }`; `demo`: demo mode is on, §30, absent from older servers) |
 | OAuth consent | `GET/POST /oauth/authorize` (§27.3; the page itself is the web's `/oauth/authorize`) |
 | MCP and OAuth | Outside the prefix (§27): `POST /mcp`, `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `POST /oauth/register`, `POST /oauth/token` |
 
@@ -1970,3 +1971,86 @@ Milestone M8 (§23), one slice at a time; each slice's details are completed her
 
 - **Later, when a version is specified here**: the provider's VOD and series (as catalogue items identified through TMDB), Xtream replay, the mobile app, the choice of the audio track, teletext and DVB subtitles.
 - **Not planned**: recording, rewinding the live further than its replay window or before its stream started, tuners (DVB, HDHomeRun), radios, any bundled or suggested playlist.
+
+---
+
+## 30. Demo mode
+
+### 30.1 Goal and scope
+
+A public demo instance: a normal projo install, run by its administrator with a library of free
+content, where any visitor tries the web app in one click and can change nothing that would break
+it. The administrator keeps their own admin account on the instance and is not restricted in any
+way. The demo is for the web app; the desktop and mobile apps keep working against such a server.
+
+### 30.2 Activation
+
+`DEMO_ACCOUNT` (§5.4) names the demo account: an environment variable, not a setting, so that no
+visitor can turn it off or on.
+
+- **Unset**: nothing of this section exists. `/health` has no `demo`, `POST /auth/demo` is 404,
+  the login page shows the form alone, and no request is refused.
+- **Set**: demo mode is on when the named account exists, has the role `user` and is enabled.
+  Otherwise the server logs a warning at startup (`code: 'demo/account_unavailable'`, with the
+  reason: unknown, not a `user`, disabled) and demo mode stays off. The server always starts.
+
+The account is resolved once, at startup: an account created afterwards is not the demo account
+before a restart. A role change, a disabling or a deletion made while the server runs takes
+effect at once: the one-click sign-in is refused as soon as the account is no longer an enabled
+`user`, and the sessions already opened stay read-only until they expire.
+
+### 30.3 One-click sign-in
+
+- `GET /health` answers `demo: true` (a boolean, public, additive: older clients ignore it).
+- `POST /auth/demo`, no body, public: opens a cookie session for the demo account exactly like
+  `POST /auth/login` does (same session table, cookie and lifetime, and "Who's watching?" by
+  the rules of §13.6: the account's only profile is used at once, several profiles ask), and
+  answers the `me` payload. Same rate limit as a login (10 per 15 minutes per IP). 404
+  `common/not_found` when demo mode is off; it is refused from a desktop origin, which opens a
+  session with a bearer (§20).
+- The login page shows a prominent "Try the demo" button above the usual form, which stays: the
+  administrator signs in with it.
+
+### 30.4 The read-only demo account
+
+A request authenticated as the demo account that would change shared state is refused with
+**403 `demo/read_only`**. The check is made server-side, in one place: the HTTP middleware, right
+after authentication, for every route under `/api/v1` that is not listed below.
+
+**Refused** (everything else a `user` role can write):
+
+- account: `POST /auth/password`, `POST /auth/tokens`, `POST /auth/pairings`,
+  `GET /auth/sessions` (it would show the other visitors' devices) and
+  `DELETE /auth/sessions/:id`, `POST /oauth/authorize` (consent);
+- profiles: `POST /profiles`, `PATCH /profiles/:id`, `DELETE /profiles/:id`,
+  `POST /profiles/:id/verify-pin`;
+- the administration (`/api/v1/admin/*`), before the role is even looked at.
+
+**Allowed**:
+
+- `POST /auth/demo`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`,
+  `POST /auth/pairings/claim`, the invitations (public);
+- `GET /profiles`, `POST /profiles/:id/select` (picking a profile, PIN included);
+- the catalogue, home, search, images, subtitles, trickplay, previews, segments, events;
+- `PUT /items/:id/progress`, `POST` / `DELETE /items/:id/watched`,
+  `POST /items/:id/hide-from-continue`, the watchlist (`GET` / `POST` / `DELETE`);
+- playback: `POST /playback/sessions`, the heartbeats, `DELETE /playback/sessions/:id`, the stream
+  capability URLs, `PUT` / `DELETE /items/:id/track-preferences` (track memory);
+- Live TV: channels, guide, schedule, favourites, visible channels, sessions and heartbeats.
+
+### 30.5 Interface
+
+- Signed in as the demo account, every page but the player shows a discreet banner "projo demo —
+  install it at home", linking to <https://getprojo.com>.
+- The refused actions are hidden: "Account and devices", "Manage profiles" and the profile
+  settings. An action that still reaches the server shows the `demo/read_only` message.
+- Every string in `packages/i18n` (`fr` and `en`).
+
+### 30.6 What it does not do
+
+- A read-only view of the administration for visitors (it needs masking secrets: TMDB key, paths,
+  logs, other sessions).
+- Resetting the demo data on a schedule, seeding scripts, downloading the films: the
+  administrator prepares the instance by hand (`docs/demo.md`).
+- The desktop and mobile apps: they keep working against a demo server, without a demo-specific
+  screen.

@@ -7,6 +7,7 @@ import { commonErrorStatus } from './error-mapping/common.ts'
 import { configErrorStatus } from './error-mapping/config.ts'
 import { dataErrorStatus } from './error-mapping/data.ts'
 import { dbErrorStatus } from './error-mapping/db.ts'
+import { demoErrorStatus } from './error-mapping/demo.ts'
 import { fsErrorStatus } from './error-mapping/fs.ts'
 import { imageErrorStatus } from './error-mapping/image.ts'
 import { itemErrorStatus } from './error-mapping/item.ts'
@@ -35,6 +36,7 @@ export const errorStatusByCode: Record<ErrorCode, ErrorStatusCode> = {
   ...configErrorStatus,
   ...dataErrorStatus,
   ...dbErrorStatus,
+  ...demoErrorStatus,
   ...fsErrorStatus,
   ...imageErrorStatus,
   ...itemErrorStatus,

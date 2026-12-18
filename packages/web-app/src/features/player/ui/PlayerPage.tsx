@@ -41,7 +41,7 @@ import { useSessionFileUrl } from '../../../shared/api/use-session-file-url.ts'
 import { useServerEvent } from '../../../shared/events/events.ts'
 import { formatClock } from '../../../shared/format/format.ts'
 import { useErrorMessage } from '../../../shared/i18n/errors.ts'
-import { pickActiveProfile } from '../../../shared/session/active-profile.ts'
+import { isDemoAccount, pickActiveProfile } from '../../../shared/session/active-profile.ts'
 import { sessionQuery } from '../../../shared/session/session.ts'
 import {
   Forward10Icon,
@@ -839,6 +839,8 @@ export const PlayerPage = ({
   const toastCanDefault =
     toast !== undefined &&
     profile !== undefined &&
+    // "Set as default" writes the profile: the demo account is read-only (§30.5).
+    !(me?.status === 'signed_in' && isDemoAccount(me.me)) &&
     profileDefaultsFor(toast.kind, toast.current, profile) !== undefined
   const limitReached = failure?.code === 'playback/transcode_limit_reached'
   const remaining = formatClock(remainingMs(positionMs, totalMs))

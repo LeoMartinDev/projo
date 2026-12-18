@@ -25,6 +25,8 @@ import type { GetMe, Me } from '../../../application/auth/get-me.ts'
 import type { IssueMediaKey } from '../../../application/auth/issue-media-key.ts'
 import type { ListSessions } from '../../../application/auth/list-sessions.ts'
 import type { Login } from '../../../application/auth/login.ts'
+import type { LoginDemo } from '../../../application/auth/login-demo.ts'
+import type { DemoSignIn } from '../../../application/auth/demo-sign-in-account.ts'
 import type { OpenSession } from '../../../application/auth/open-session.ts'
 import type { RevokeSession } from '../../../application/auth/revoke-session.ts'
 import type { Session } from '../../../core/auth/session.ts'
@@ -63,11 +65,14 @@ export const toMeResponse = ({
   profiles,
   activeProfileId,
   needsProfileSelection,
+  demoAccount,
 }: Me): MeResponse => ({
   account: { id: account.id, username: account.username, role: account.role },
   profiles: profiles.map(toProfileDto),
   ...(activeProfileId === undefined ? {} : { activeProfileId }),
   needsProfileSelection,
+  // Additive: a client of an older server ignores it (§17.1).
+  ...(demoAccount ? { demoAccount: true } : {}),
 })
 
 export const respondErrorWithRetry = (c: Context<AppEnv>, error: AppError) => {
@@ -89,6 +94,9 @@ const toSessionDto = (session: Session, currentSessionId: string | undefined): S
 
 type Deps = {
   login: Login
+  loginDemo: LoginDemo
+  /** The account a one-click sign-in opens a session for (§30.3); 404 when demo mode is off. */
+  demoSignInAccount: DemoSignIn
   changePassword: ChangePassword
   getMe: GetMe
   issueMediaKey: IssueMediaKey
@@ -104,6 +112,8 @@ type Deps = {
 
 export const authRoutes = ({
   login,
+  loginDemo,
+  demoSignInAccount,
   changePassword,
   getMe,
   issueMediaKey,
@@ -159,6 +169,41 @@ export const authRoutes = ({
         } satisfies LoginResponse,
         200,
       )
+    })
+    .post('/auth/demo', (c) => {
+      const client = clientInfo(c, { trustProxy })
+      // It opens a cookie session: a desktop origin signs in with a bearer, never here (§20).
+      if (isDesktopOrigin(c.req.header('origin'))) {
+        return respondError(
+          c,
+          appError('auth/origin_mismatch', 'a desktop origin signs in with a bearer token', {
+            context: { origin: c.req.header('origin') },
+          }),
+        )
+      }
+      const account = demoSignInAccount()
+      if (!account.ok) return respondError(c, account.error)
+      const result = loginDemo({
+        account: account.value,
+        ip: client.ip,
+        userAgent: c.req.header('user-agent') ?? '',
+      })
+      if (!result.ok) return respondErrorWithRetry(c, result.error)
+      const { token, session } = result.value
+      const previous = c.get('session')
+      if (previous?.kind === 'cookie') {
+        revokeSession({ accountId: previous.accountId, sessionId: previous.id })
+      }
+      setSessionCookie(c, {
+        token,
+        expiresAt: session.expiresAt,
+        now: clock.now(),
+        secure: client.https,
+      })
+      // "Who's watching?" by the rules of §13.6, like a login's answer.
+      const me = getMe({ accountId: session.accountId, activeProfileId: session.lastProfileId })
+      if (!me.ok) return respondError(c, me.error)
+      return c.json(toMeResponse(me.value) satisfies LoginResponse, 200)
     })
     .post('/auth/logout', (c) => {
       const session = c.get('session')

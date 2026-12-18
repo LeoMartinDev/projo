@@ -48,6 +48,8 @@ export const meResponseSchema = z.object({
   needsProfileSelection: z.boolean(),
   /** `GET /auth/me` over a bearer session only: the session's media key (§20). */
   mediaKey: z.string().optional(),
+  /** Signed in as the read-only demo account (§30.4); absent from older servers. */
+  demoAccount: z.literal(true).optional(),
 })
 export type MeResponse = z.infer<typeof meResponseSchema>
 
@@ -133,3 +135,9 @@ export const canManageAccount = (me: MeResponse): boolean => {
   const profile = pickActiveProfile(me)
   return profile === undefined ? !me.profiles.some(isRestricted) : !isRestricted(profile)
 }
+
+/**
+ * Signed in as the read-only demo account (§30.4): account and profile settings are hidden, and
+ * the server refuses them anyway. An older server never says so.
+ */
+export const isDemoAccount = (me: MeResponse): boolean => me.demoAccount === true

@@ -7,7 +7,10 @@ import { isDesktopOrigin } from '@projo/shared/api/desktop'
 
 import type { Authenticate, AuthenticateError } from '../../application/auth/authenticate.ts'
 import type { AuthenticateMediaKey } from '../../application/auth/authenticate-media-key.ts'
+import type { EnsureDemoAllows } from '../../application/auth/ensure-demo-allows.ts'
 import type { ResolveProfile } from '../../application/auth/resolve-profile.ts'
+import type { DemoAccount } from '../../core/auth/demo-account.ts'
+import { demoAllows } from '../../core/auth/demo-read-only.ts'
 import { toAuthSession } from '../../core/auth/session.ts'
 import type { Clock } from '../../core/clock.ts'
 import type { ApiMiddleware } from './api.ts'
@@ -26,6 +29,7 @@ const publicRoutes: { method: string; path: RegExp }[] = [
   { method: 'GET', path: /^\/setup\/status$/ },
   { method: 'POST', path: /^\/setup$/ },
   { method: 'POST', path: /^\/auth\/login$/ },
+  { method: 'POST', path: /^\/auth\/demo$/ },
   { method: 'POST', path: /^\/auth\/logout$/ },
   { method: 'POST', path: /^\/auth\/pairings\/claim$/ },
   { method: 'GET', path: /^\/invitations\/[^/]+$/ },
@@ -87,6 +91,9 @@ type Deps = {
     accountId: string
     activeProfileId: string | undefined
   }) => Result<void, AppError>
+  /** Whether the request's account is the demo account `DEMO_ACCOUNT` named, by id (§30.4). */
+  demoAccountOf: (accountId: string) => DemoAccount | undefined
+  ensureDemoAllows: EnsureDemoAllows
   clock: Clock
   trustProxy: boolean
 }
@@ -97,6 +104,8 @@ export const createAuthMiddleware = ({
   resolveProfile,
   isRestrictedProfile,
   ensureAccountActions,
+  demoAccountOf,
+  ensureDemoAllows,
   clock,
   trustProxy,
 }: Deps): ApiMiddleware & { requireAccountActions: MiddlewareHandler<AppEnv> } => {
@@ -148,6 +157,18 @@ export const createAuthMiddleware = ({
     }
 
     if (c.get('account') === undefined && !open) return respondError(c, failure)
+
+    // §30.4: the demo account is read-only. Checked here, once, for every route of the API: the
+    // account's session (a visitor's one click included) is authenticated above like any other.
+    const account = c.get('account')
+    if (account !== undefined) {
+      const allowed = ensureDemoAllows({
+        accountId: account.id,
+        demoAccount: demoAccountOf(account.id),
+        allowed: demoAllows(c.req.method, apiPath(c)),
+      })
+      if (!allowed.ok) return respondError(c, allowed.error)
+    }
     await next()
     return undefined
   }

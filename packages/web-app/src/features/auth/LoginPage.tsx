@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { type FormEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,6 +7,7 @@ import type { MeResponse } from '@projo/shared/api/auth'
 
 import { api, request } from '../../shared/api/client.ts'
 import { Backdrop } from '../../shared/backdrops/Backdrop.tsx'
+import { demoModeQuery } from '../../shared/demo/DemoBanner.tsx'
 import { safeRedirect } from '../../shared/session/safe-redirect.ts'
 import {
   claimPairing,
@@ -31,6 +32,33 @@ const useSignedIn = (redirectTo: string | undefined) => {
     signedIn(queryClient, me)
     await navigate({ href: safeRedirect(redirectTo), replace: true })
   }
+}
+
+/**
+ * "Try the demo" (§30.3): one click opens a session on the demo account, in the browser only (a
+ * token host signs in with its own credentials). Shown when the server says demo mode is on.
+ */
+const DemoButton = ({ redirectTo }: { redirectTo: string | undefined }) => {
+  const { t } = useTranslation()
+  const onSignedIn = useSignedIn(redirectTo)
+  const enter = useMutation({
+    mutationFn: () => request(() => api.auth.demo.$post()),
+    onSuccess: onSignedIn,
+  })
+  return (
+    <div className="auth__demo">
+      {enter.isError ? <ErrorAlert error={enter.error} /> : undefined}
+      <button
+        type="button"
+        className="button button--primary button--large auth__submit"
+        disabled={enter.isPending}
+        onClick={() => enter.mutate()}
+      >
+        {enter.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
+        {t('demo.try')}
+      </button>
+    </div>
+  )
 }
 
 const PasswordForm = ({
@@ -175,6 +203,9 @@ const CodeForm = ({
 export const LoginPage = ({ redirectTo }: { redirectTo?: string }) => {
   const { session } = useHost()
   const [withCode, setWithCode] = useState(false)
+  // The one click is for the browser: a token host (the desktop app) signs in with credentials.
+  const demo = useQuery(demoModeQuery)
+  const demoOffered = session.kind === 'cookie' && demo.data === true
 
   return (
     <div className="auth">
@@ -183,19 +214,22 @@ export const LoginPage = ({ redirectTo }: { redirectTo?: string }) => {
         <Logo />
       </header>
       <main className="auth__main">
-        {session.kind === 'token' && withCode ? (
-          <CodeForm
-            session={session}
-            redirectTo={redirectTo}
-            onUseCredentials={() => setWithCode(false)}
-          />
-        ) : (
-          <PasswordForm
-            session={session}
-            redirectTo={redirectTo}
-            onUseCode={session.kind === 'token' ? () => setWithCode(true) : undefined}
-          />
-        )}
+        <div className="auth__column">
+          {demoOffered ? <DemoButton redirectTo={redirectTo} /> : undefined}
+          {session.kind === 'token' && withCode ? (
+            <CodeForm
+              session={session}
+              redirectTo={redirectTo}
+              onUseCredentials={() => setWithCode(false)}
+            />
+          ) : (
+            <PasswordForm
+              session={session}
+              redirectTo={redirectTo}
+              onUseCode={session.kind === 'token' ? () => setWithCode(true) : undefined}
+            />
+          )}
+        </div>
       </main>
     </div>
   )

@@ -18,6 +18,7 @@ import {
 import { buildSetupModule } from '../../src/entrypoints/modules/setup.ts'
 import { createBunPasswordHasher } from '../../src/infrastructure/auth/bun-password-hasher.ts'
 import { createStaticFiles } from '../../src/infrastructure/http/static-files.ts'
+import type { Db } from '../../src/infrastructure/sqlite/database.ts'
 import { toProfileRow } from '../../src/infrastructure/sqlite/profile-repository.ts'
 import { toAccountRow } from '../../src/infrastructure/sqlite/account-repository.ts'
 import { accounts, profiles } from '../../src/infrastructure/sqlite/schema/accounts.ts'
@@ -55,15 +56,28 @@ export const createAuthTestApp = ({
   keepAliveMs,
   paths,
   jobs = 'recording',
+  demoAccount,
+  database,
   routes,
 }: {
   trustProxy?: boolean
   keepAliveMs?: number
   paths?: DataPaths
   jobs?: 'recording' | 'queue'
-  routes?: (platform: Platform) => Partial<Pick<ApiRoutes, 'tv' | 'adminTv' | 'search'>>
+  /** `DEMO_ACCOUNT` (§30): the username of the demo account; demo mode is off without it. */
+  demoAccount?: string
+  /**
+   * An existing database, for a server restarted on its data: what `DEMO_ACCOUNT` names must
+   * exist when the app is built (§30.2).
+   */
+  database?: Db
+  routes?: (
+    platform: Platform,
+  ) => Partial<
+    Pick<ApiRoutes, 'search' | 'progress' | 'watchlist' | 'playback' | 'stream' | 'tv' | 'adminTv'>
+  >
 } = {}) => {
-  const db = createTestDatabase()
+  const db = database ?? createTestDatabase()
   const clock = createManualClock(new Date('2026-05-01T12:00:00.000Z'))
   const recording = createRecordingEventBus({ afterCommit: createTestAfterCommit(db) })
   let subscriptions = 0
@@ -80,7 +94,13 @@ export const createAuthTestApp = ({
     },
   }
   const platform = createTestPlatform({
-    config: { port: 0, dataDir: paths?.root ?? '/nonexistent', trustProxy, logLevel: 'error' },
+    config: {
+      port: 0,
+      dataDir: paths?.root ?? '/nonexistent',
+      trustProxy,
+      logLevel: 'error',
+      ...(demoAccount === undefined ? {} : { demoAccount }),
+    },
     clock,
     eventBus,
     db,
@@ -118,10 +138,10 @@ export const createAuthTestApp = ({
       catalog: probeRoutes() as unknown as ApiRoutes['catalog'],
       home: unwired<'home'>(),
       search: extraRoutes.search ?? unwired<'search'>(),
-      progress: unwired<'progress'>(),
-      watchlist: unwired<'watchlist'>(),
-      playback: unwired<'playback'>(),
-      stream: unwired<'stream'>(),
+      progress: extraRoutes.progress ?? unwired<'progress'>(),
+      watchlist: extraRoutes.watchlist ?? unwired<'watchlist'>(),
+      playback: extraRoutes.playback ?? unwired<'playback'>(),
+      stream: extraRoutes.stream ?? unwired<'stream'>(),
       adminLibraries: adminProbeRoutes() as unknown as ApiRoutes['adminLibraries'],
       adminFs: unwired<'adminFs'>(),
       adminSources: unwired<'adminSources'>(),
@@ -151,7 +171,7 @@ export const createAuthTestApp = ({
   })
   const app = createHttpApp({
     api,
-    health: { version: 'test', runtime: 'test' },
+    health: { version: 'test', runtime: 'test', demo: auth.demoMode },
     logger: silentLogger,
     ids,
     webFiles: createStaticFiles({ root: '/nonexistent' }),

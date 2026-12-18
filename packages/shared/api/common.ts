@@ -29,5 +29,7 @@ export const healthResponseSchema = z.object({
   status: z.literal('ok'),
   version: z.string(),
   runtime: z.string(),
+  /** Demo mode is on (§30.3); absent from older servers, and when it is off. */
+  demo: z.literal(true).optional(),
 })
 export type HealthResponse = z.infer<typeof healthResponseSchema>

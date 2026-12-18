@@ -5,6 +5,7 @@ import { commonErrorCodes } from './common.ts'
 import { configErrorCodes } from './config.ts'
 import { dataErrorCodes } from './data.ts'
 import { dbErrorCodes } from './db.ts'
+import { demoErrorCodes } from './demo.ts'
 import { fsErrorCodes } from './fs.ts'
 import { imageErrorCodes } from './image.ts'
 import { itemErrorCodes } from './item.ts'
@@ -32,6 +33,7 @@ export * from './common.ts'
 export * from './config.ts'
 export * from './data.ts'
 export * from './db.ts'
+export * from './demo.ts'
 export * from './fs.ts'
 export * from './image.ts'
 export * from './item.ts'
@@ -59,6 +61,7 @@ export const errorCodes = [
   ...configErrorCodes,
   ...dataErrorCodes,
   ...dbErrorCodes,
+  ...demoErrorCodes,
   ...fsErrorCodes,
   ...imageErrorCodes,
   ...itemErrorCodes,

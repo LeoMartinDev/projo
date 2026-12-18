@@ -8,6 +8,8 @@ import type { Profile, ProfileRepository } from '../../core/profile/profile.ts'
 type Deps = {
   accountRepository: AccountRepository
   profileRepository: ProfileRepository
+  /** Whether the account is the read-only demo account (§30.4). */
+  isDemoAccount?: (accountId: string) => boolean
 }
 
 export type Me = {
@@ -15,10 +17,12 @@ export type Me = {
   profiles: Profile[]
   activeProfileId?: string
   needsProfileSelection: boolean
+  /** The account is the read-only demo account (§30.4). */
+  demoAccount: boolean
 }
 
 export const getMeFactory =
-  ({ accountRepository, profileRepository }: Deps) =>
+  ({ accountRepository, profileRepository, isDemoAccount = () => false }: Deps) =>
   ({
     accountId,
     activeProfileId,
@@ -35,6 +39,7 @@ export const getMeFactory =
       profiles,
       ...(active === undefined ? {} : { activeProfileId: active }),
       needsProfileSelection: active === undefined,
+      demoAccount: isDemoAccount(account.id),
     })
   }
 

@@ -26,9 +26,10 @@ import { loadItem } from '../features/item/load-item.ts'
 import { WhoIsWatching } from '../features/profiles/WhoIsWatching.tsx'
 import { AppShell } from '../features/shell/AppShell.tsx'
 import { UpdateBanner } from '../shared/app-update/UpdateBanner.tsx'
+import { DemoBanner } from '../shared/demo/DemoBanner.tsx'
 import { isKeptTab } from '../features/shell/KeptTabs.tsx'
 import { parseTvView, type TvView } from '../features/tv/tv-view.ts'
-import { canAdminister, canManageAccount } from '../shared/session/active-profile.ts'
+import { canAdminister, canManageAccount, isDemoAccount } from '../shared/session/active-profile.ts'
 import { applyMe, sessionQuery, setupStatusQuery } from '../shared/session/session.ts'
 import { EmptyState, ErrorState, FullPageSpinner } from '../shared/ui/states.tsx'
 import { useGamepad } from '../shared/ui/gamepad/use-gamepad.ts'
@@ -189,6 +190,7 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
     <>
       <Outlet />
       <UpdateBanner />
+      <DemoBanner />
       <HostChrome />
       <KeyboardFocus />
     </>
@@ -380,6 +382,10 @@ const shellNotFoundRoute = createRoute({
 const profileSettingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/profile',
+  beforeLoad: ({ context: { me } }) => {
+    // The demo account is read-only (§30.5).
+    if (isDemoAccount(me)) throw redirect({ to: '/' })
+  },
   component: ProfileSettingsPage,
 })
 
@@ -388,7 +394,8 @@ const accountRoute = createRoute({
   path: '/settings/account',
   loader: () => AccountPage.preload?.(),
   beforeLoad: ({ context: { me } }) => {
-    if (!canManageAccount(me)) throw redirect({ to: '/' })
+    // The demo account is read-only (§30.5).
+    if (!canManageAccount(me) || isDemoAccount(me)) throw redirect({ to: '/' })
   },
   component: function Account() {
     const { me } = accountRoute.useRouteContext()
