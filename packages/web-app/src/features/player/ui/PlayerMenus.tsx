@@ -298,7 +298,12 @@ export const LanguagesMenu = ({
             <div className="p-menu-list" role="radiogroup" aria-label={t(`player.menu.${name}`)}>
               {name === 'audio' ? audioOptions : subtitleOptions}
             </div>
-            {name === 'subtitles' ? subtitleControls : undefined}
+            {name === 'subtitles' ? (
+              <>
+                <MenuSeparator />
+                {subtitleControls}
+              </>
+            ) : undefined}
           </div>
         ))}
       </div>

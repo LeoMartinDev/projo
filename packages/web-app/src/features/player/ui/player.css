@@ -6,7 +6,11 @@
     env(safe-area-inset-left),
     env(safe-area-inset-right)
   );
-  --player-chrome-bottom: 176px;
+  /* The top of the chrome's content and the place of the toast and the skip
+     button above it: measured on the chrome (use-controls-inset.ts); the
+     values here are the first paint's, before the measurement. */
+  --player-controls-inset: 106px;
+  --player-chrome-bottom: 148px;
   --player-shade-reach: 72px;
   position: fixed;
   inset: 0;
@@ -32,7 +36,7 @@
   bottom: 0;
   left: 0;
   z-index: 1;
-  height: calc(var(--player-controls-inset, 106px) + var(--player-shade-reach));
+  height: calc(var(--player-controls-inset) + var(--player-shade-reach));
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.8) 0%, rgba(0, 0, 0, 0) 100%);
   pointer-events: none;
   transition: opacity 0.4s ease;
@@ -295,7 +299,7 @@
 }
 
 .captions--raised {
-  bottom: calc(var(--player-controls-inset, 106px) + 12px);
+  bottom: calc(var(--player-controls-inset) + 12px);
 }
 
 .captions--above-toast {
@@ -311,7 +315,7 @@
 .captions--on-picture.captions--raised {
   bottom: max(
     calc(var(--captions-picture-bottom) + 12px),
-    calc(var(--player-controls-inset, 106px) + 12px)
+    calc(var(--player-controls-inset) + 12px)
   );
 }
 
@@ -527,7 +531,6 @@
   overflow: hidden;
   font-size: 22px;
   font-weight: 600;
-  letter-spacing: var(--tracking-title);
   line-height: 28px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -561,10 +564,10 @@
 
 .player__controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-top: 6px;
 }
 
 .player__group {
@@ -605,13 +608,13 @@
   background: #ffffff;
 }
 
-.player__control:hover:not(:disabled),
-.player__control[data-active] {
-  background: var(--fill-3);
+.player__control:hover:not(:disabled) {
+  background: var(--fill-2);
 }
 
-.player__control--play:hover:not(:disabled) {
-  background: #ffffff;
+/* The button of the open menu stays filled. */
+.player__control[data-active] {
+  background: var(--fill-3);
 }
 
 .player__control:active:not(:disabled) {
@@ -862,6 +865,7 @@
   display: flex;
   align-items: center;
   width: 0;
+  margin-left: 8px;
   overflow: hidden;
   opacity: 0;
   transition:
@@ -872,7 +876,6 @@
 .volume:hover .volume__slider,
 .volume:focus-within .volume__slider {
   width: 84px;
-  margin-right: 4px;
   opacity: 1;
 }
 
@@ -1241,6 +1244,11 @@
   background: var(--color-hairline);
 }
 
+/* Under the two columns: the columns' own 16px is the space above the line. */
+.p-menu-cols + .p-menu-sep {
+  margin-top: 0;
+}
+
 .p-menu-list {
   display: flex;
   flex: 1 1 auto;
@@ -1421,6 +1429,7 @@
 .p-menu-panels {
   display: grid;
   flex: 0 1 auto;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
@@ -1443,7 +1452,15 @@
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  padding: 8px 0 4px;
+}
+
+/* One panel at a time (a narrow screen): each control under its label, so a
+   row never outgrows the sheet. */
+.p-menu-panel .p-menu-ctl {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
 }
 
 .p-menu-ctl {

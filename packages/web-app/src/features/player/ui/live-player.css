@@ -2,6 +2,16 @@
 
 /* The live player (§29.5): the channel in the middle of the controls, the channel list over the
    picture. Everything else is the player's own (player.css). */
+.live-bar {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.live-bar .timeline {
+  flex: 1 1 auto;
+}
+
 .live-heading {
   flex: 1 1 120px;
   flex-direction: row;
@@ -11,6 +21,13 @@
   min-width: 0;
   height: 56px;
   margin: 0 8px;
+}
+
+/* The channel's name: the row's own size, not the episode line's of the player's heading. */
+.live-heading .player__title {
+  flex: 0 1 auto;
+  font-size: 15px;
+  line-height: 18px;
 }
 
 .live-heading__logo {
@@ -183,8 +200,16 @@
 
 .live-channels__row[aria-current='true'] {
   background: var(--fill-2);
+}
+
+.live-channels__check {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
   color: var(--color-text-strong);
-  font-weight: 600;
 }
 
 .live-channels__logo {

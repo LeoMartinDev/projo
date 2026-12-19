@@ -69,6 +69,7 @@ import {
   AirPlayIcon,
   ChannelListIcon,
   ChannelStepIcon,
+  CheckIcon,
   CloseIcon,
   CornersIcon,
   CornersInIcon,
@@ -281,6 +282,9 @@ const ChannelList = ({
                         {now === undefined ? undefined : (
                           <span className="live-channels__now">{now.title}</span>
                         )}
+                      </span>
+                      <span className="live-channels__check" aria-hidden="true">
+                        {current ? <CheckIcon size={18} /> : undefined}
                       </span>
                     </button>
                   </li>
@@ -769,7 +773,7 @@ export const LivePlayerPage = ({
 
       <div className="player__bottom">
         {timeline === undefined ? undefined : (
-          <div className="player__bar">
+          <div className="player__bar live-bar">
             <LiveTimeline
               timeline={timeline}
               ticks={ticks}

@@ -275,7 +275,7 @@ export const PlayerPage = ({
   const [container, containerRef] = useElement<HTMLDivElement>()
   const [controls, controlsRef] = useElement<HTMLDivElement>()
   const [menu, menuRef] = useElement<HTMLDivElement>()
-  useControlsInset(container, controls)
+  const controlsInset = useControlsInset(container, controls)
   usePlayerFullscreenScope()
   useWindowFullscreenScope(engine.windowFullscreen)
   const [trackElement, trackRef] = useElement<HTMLTrackElement>()
@@ -837,6 +837,7 @@ export const PlayerPage = ({
     size: subtitleSettings.size,
     raised: chromeVisible,
     aboveToast: captionsAboveToast,
+    inset: controlsInset,
   })
   const canAct = session !== undefined && !blocked
   const muted = media.muted || media.volume === 0
@@ -1276,7 +1277,7 @@ export const PlayerPage = ({
           />
           <div className="player__times">
             <span className="player__elapsed">{formatClock(positionMs)}</span>
-            <span className="player__remaining">
+            <span>
               <span aria-hidden="true">−{remaining}</span>
               <span className="visually-hidden">{t('player.remaining', { time: remaining })}</span>
             </span>
@@ -1309,7 +1310,7 @@ export const PlayerPage = ({
             <div className="volume">
               {controlButton({
                 label: media.muted ? t('player.unmute') : t('player.mute'),
-                icon: muted ? <MutedIcon size={22} /> : <VolumeIcon size={22} />,
+                icon: muted ? <MutedIcon size={24} /> : <VolumeIcon size={24} />,
                 onClick: toggleMute,
               })}
               <div className="volume__slider">
@@ -1350,26 +1351,26 @@ export const PlayerPage = ({
               ? controlButton({
                   menu: 'episodes',
                   label: t('player.episodes'),
-                  icon: <EpisodesIcon size={22} />,
+                  icon: <EpisodesIcon size={24} />,
                   active: overlay === 'episodes',
                   expanded: overlay === 'episodes',
                   onClick: () =>
                     setOverlay((open) => (open === 'episodes' ? undefined : 'episodes')),
                 })
               : undefined}
-            {chapters.length > 0 ? menuButton('chapters', <ChaptersIcon size={22} />) : undefined}
-            {menuButton('languages', <SubtitlesIcon size={22} />)}
-            {menuButton('settings', <SettingsIcon size={22} />)}
+            {chapters.length > 0 ? menuButton('chapters', <ChaptersIcon size={24} />) : undefined}
+            {menuButton('languages', <SubtitlesIcon size={24} />)}
+            {menuButton('settings', <SettingsIcon size={24} />)}
             {airPlay
               ? controlButton({
                   label: t('player.menu.airplay'),
-                  icon: <AirPlayIcon size={22} />,
+                  icon: <AirPlayIcon size={24} />,
                   onClick: engine.airPlay.showPicker,
                 })
               : undefined}
             {controlButton({
               label: fullscreen ? t('player.exitFullscreen') : t('player.fullscreen'),
-              icon: fullscreen ? <CornersInIcon size={22} /> : <CornersIcon size={22} />,
+              icon: fullscreen ? <CornersInIcon size={24} /> : <CornersIcon size={24} />,
               onClick: toggleFull,
             })}
           </div>
