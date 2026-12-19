@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 
 import { reducedMotion } from '@projo/design/media'
-import { episodeLine, itemTitle } from '@projo/i18n/item-titles'
+import { episodeCode, itemTitle } from '@projo/i18n/item-titles'
 import { createPlayerController } from '@projo/player/application/player-controller'
 import { type PlayerContext, playerView } from '@projo/player/application/player-view'
 import { countdownRatio, secondsLeft } from '@projo/player/core/next-up'
@@ -43,14 +43,6 @@ import { formatClock } from '../../../shared/format/format.ts'
 import { useErrorMessage } from '../../../shared/i18n/errors.ts'
 import { isDemoAccount, pickActiveProfile } from '../../../shared/session/active-profile.ts'
 import { sessionQuery } from '../../../shared/session/session.ts'
-import {
-  Forward10Icon,
-  MutedIcon,
-  PauseIcon,
-  PlayIcon,
-  Rewind10Icon,
-  VolumeIcon,
-} from '../../../shared/ui/icons.tsx'
 import { isTextEntry, isUsable } from '../../../shared/ui/focusable.ts'
 import { type Direction, isHorizontal } from '../../../shared/ui/spatial-nav/geometry.ts'
 import { claimIntents } from '../../../shared/ui/spatial-nav/intents.ts'
@@ -91,11 +83,16 @@ import {
   CornersInIcon,
   EpisodesIcon,
   ExitArrowIcon,
+  Forward10Icon,
+  MutedIcon,
   NextEpisodeIcon,
-  PictureInPictureIcon,
+  PauseIcon,
+  PlayIcon,
+  Rewind10Icon,
   SeekArrowsIcon,
   SettingsIcon,
   SubtitlesIcon,
+  VolumeIcon,
 } from './player-icons.tsx'
 import {
   ChaptersMenu,
@@ -162,10 +159,18 @@ const focusDirections = {
 
 const useTitle = (item: ItemDetailDto | undefined) => {
   const { t } = useTranslation()
-  if (item === undefined) return { title: '', subtitle: undefined }
+  if (item === undefined) return { show: '', code: '', title: '', line: undefined }
   const title = itemTitle(t, item)
-  if (item.kind !== 'episode') return { title, subtitle: undefined }
-  return { title: item.series?.title ?? title, subtitle: episodeLine(t, item) }
+  // A movie: its title alone. An episode: the show above, `S1 · E1` then its title.
+  if (item.kind !== 'episode')
+    return { show: '', code: '', title, line: title === '' ? undefined : title }
+  const show = item.series?.title ?? title
+  const code = episodeCode(item.seasonNumber, item.episodeNumber, {
+    season: t('item.seasonShort'),
+    episode: t('item.episodeShort'),
+  })
+  const line = code === '' ? title : `${code} ${title}`
+  return { show: show === line ? '' : show, code, title, line: line === '' ? undefined : line }
 }
 
 const inOverlay = (target: EventTarget | undefined) =>
@@ -205,7 +210,7 @@ export const PlayerPage = ({
   const profile = me?.status === 'signed_in' ? pickActiveProfile(me.me) : undefined
   const updateProfile = useUpdateProfile()
   const next = useNextEpisode(item.data)
-  const { title, subtitle } = useTitle(item.data)
+  const heading = useTitle(item.data)
 
   const [idle, setIdle] = useState(false)
   const [overlay, setOverlay] = useState<Overlay>()
@@ -443,10 +448,18 @@ export const PlayerPage = ({
         }
 
   const posterUrl = item.data?.series?.images?.poster ?? item.data?.images.poster
+  // The system's Now Playing: the episode line as its title, the show below.
   const nowPlaying = useMemo(
     () =>
-      title === '' ? undefined : nowPlayingOf({ title, subtitle, posterUrl, resolve: mediaUrl }),
-    [title, subtitle, posterUrl],
+      heading.line === undefined
+        ? undefined
+        : nowPlayingOf({
+            title: heading.show,
+            subtitle: heading.line,
+            posterUrl,
+            resolve: mediaUrl,
+          }),
+    [heading.show, heading.line, posterUrl],
   )
   useMediaSession({
     engine,
@@ -852,25 +865,55 @@ export const PlayerPage = ({
     settings: t('player.menu.settings'),
     chapters: t('player.menu.chapters'),
   }
-  const menuButton = (menu: PlayerMenu, icon: ReactNode) => (
+  // An icon button of the controls row, with its tooltip; `active` fills its round background.
+  const controlButton = ({
+    menu,
+    label,
+    icon,
+    active = false,
+    expanded,
+    disabled,
+    onClick,
+  }: {
+    menu?: string
+    label: string
+    icon: ReactNode
+    active?: boolean
+    expanded?: boolean
+    disabled?: boolean
+    onClick: () => void
+  }) => (
     <button
-      data-menu={menu}
+      {...(menu === undefined ? {} : { 'data-menu': menu })}
       type="button"
       className="player__control"
-      aria-label={menuTitles[menu]}
-      aria-expanded={overlay === menu}
-      aria-haspopup="dialog"
-      disabled={session === undefined}
-      onClick={() => setOverlay((open) => (open === menu ? undefined : menu))}
+      aria-label={label}
+      data-active={active ? '' : undefined}
+      {...(expanded === undefined ? {} : { 'aria-expanded': expanded, 'aria-haspopup': 'dialog' })}
+      disabled={disabled}
+      onClick={onClick}
     >
       {icon}
+      <span className="player__tip" aria-hidden="true">
+        {label}
+      </span>
     </button>
   )
+  const menuButton = (menu: PlayerMenu, icon: ReactNode) =>
+    controlButton({
+      menu,
+      label: menuTitles[menu],
+      icon,
+      active: overlay === menu,
+      expanded: overlay === menu,
+      disabled: session === undefined,
+      onClick: () => setOverlay((open) => (open === menu ? undefined : menu)),
+    })
 
   return (
     <div
       ref={containerRef}
-      className={`player${behindPage ? ' player--behind-page' : ''}${engine.capabilities.backdropBlur ? '' : ' player--opaque-glass'}${chromeVisible ? '' : ' player--idle'}${nextUpShown ? ' player--next-up' : ''}${overlay === 'languages' ? ' player--menu' : ''}${pinchStage === 'idle' ? '' : ` player--pinch-${pinchStage}`}`}
+      className={`player${behindPage ? ' player--behind-page' : ''}${engine.capabilities.backdropBlur ? '' : ' player--opaque-glass'}${chromeVisible ? '' : ' player--idle'}${nextUpShown ? ' player--next-up' : ''}${overlay === 'languages' ? ' player--menu' : ''}${overlay === undefined ? '' : ' player--menu-open'}${pinchStage === 'idle' ? '' : ` player--pinch-${pinchStage}`}`}
       onPointerMove={(event) => {
         if (event.pointerType === 'mouse') wake()
       }}
@@ -1162,6 +1205,8 @@ export const PlayerPage = ({
               onRate={controller.setRate}
               onQuality={(quality: PlaybackQuality) => controller.chooseQuality(quality)}
               onVersion={controller.chooseVersion}
+              pipAvailable={engine.capabilities.pictureInPicture}
+              onPip={engine.pictureInPicture.toggle}
               infoShown={infoShown}
               onInfoShown={setInfoShown}
               onClose={closeOverlay}
@@ -1188,7 +1233,6 @@ export const PlayerPage = ({
             seriesId={item.data.series.id}
             seasonId={item.data.season?.id ?? item.data.parentId}
             currentId={item.data.id}
-            fallbackArt={item.data.series.images?.backdrop}
             onPlay={playEpisode}
             onClose={closeOverlay}
           />
@@ -1196,6 +1240,19 @@ export const PlayerPage = ({
       ) : undefined}
 
       <div ref={controlsRef} className="player__bottom" inert={nextUpShown}>
+        {/* The title above the seek bar: the show small, the episode line large. */}
+        {heading.line === undefined ? undefined : (
+          <div className="player__heading">
+            {heading.show === '' ? undefined : <span className="player__show">{heading.show}</span>}
+            <span className="player__title">
+              {heading.code === '' ? undefined : (
+                <span className="player__code">{heading.code}</span>
+              )}
+              {heading.title}
+            </span>
+          </div>
+        )}
+
         <div className="player__bar">
           <Timeline
             positionMs={positionMs}
@@ -1217,132 +1274,105 @@ export const PlayerPage = ({
                 preloadImages(sheetUrls(trickplayUrl, trickplay.data))
             }}
           />
-          <span className="player__remaining">
-            <span aria-hidden="true">−{remaining}</span>
-            <span className="visually-hidden">{t('player.remaining', { time: remaining })}</span>
-          </span>
+          <div className="player__times">
+            <span className="player__elapsed">{formatClock(positionMs)}</span>
+            <span className="player__remaining">
+              <span aria-hidden="true">−{remaining}</span>
+              <span className="visually-hidden">{t('player.remaining', { time: remaining })}</span>
+            </span>
+          </div>
         </div>
 
         <div className="player__controls" data-nav-row>
-          <button
-            type="button"
-            className="player__control player__control--play player__control--pointer"
-            aria-label={media.paused ? t('player.play') : t('player.pause')}
-            disabled={!canAct}
-            onClick={togglePlay}
-          >
-            {media.paused ? <PlayIcon size={26} /> : <PauseIcon size={26} />}
-          </button>
-          <button
-            type="button"
-            className="player__control player__control--pointer"
-            aria-label={t('player.back10')}
-            disabled={!canAct}
-            onClick={() => seekBy(-seekStepMs)}
-          >
-            <Rewind10Icon size={24} />
-          </button>
-          <button
-            type="button"
-            className="player__control player__control--pointer"
-            aria-label={t('player.forward10')}
-            disabled={!canAct}
-            onClick={() => seekBy(seekStepMs)}
-          >
-            <Forward10Icon size={24} />
-          </button>
-          <div className="volume">
+          <div className="player__group">
             <button
               type="button"
-              className="player__control"
-              aria-label={media.muted ? t('player.unmute') : t('player.mute')}
-              onClick={toggleMute}
+              className="player__control player__control--play player__control--pointer"
+              aria-label={media.paused ? t('player.play') : t('player.pause')}
+              disabled={!canAct}
+              onClick={togglePlay}
             >
-              {muted ? <MutedIcon size={22} /> : <VolumeIcon size={22} />}
+              {media.paused ? <PlayIcon size={26} /> : <PauseIcon size={26} />}
             </button>
-            <div className="volume__slider">
-              <progress
-                className="volume__level"
-                value={muted ? 0 : media.volume}
-                max={1}
-                aria-hidden="true"
-              />
-              <input
-                className="volume__input"
-                data-nav-skip
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={muted ? 0 : media.volume}
-                aria-label={t('player.volume')}
-                aria-valuetext={`${Math.round((muted ? 0 : media.volume) * 100)} %`}
-                onChange={(event) => setVolume(event.target.valueAsNumber)}
-              />
+            {controlButton({
+              label: t('player.back10'),
+              icon: <Rewind10Icon size={24} />,
+              disabled: !canAct,
+              onClick: () => seekBy(-seekStepMs),
+            })}
+            {controlButton({
+              label: t('player.forward10'),
+              icon: <Forward10Icon size={24} />,
+              disabled: !canAct,
+              onClick: () => seekBy(seekStepMs),
+            })}
+            <div className="volume">
+              {controlButton({
+                label: media.muted ? t('player.unmute') : t('player.mute'),
+                icon: muted ? <MutedIcon size={22} /> : <VolumeIcon size={22} />,
+                onClick: toggleMute,
+              })}
+              <div className="volume__slider">
+                <progress
+                  className="volume__level"
+                  value={muted ? 0 : media.volume}
+                  max={1}
+                  aria-hidden="true"
+                />
+                <input
+                  className="volume__input"
+                  data-nav-skip
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={muted ? 0 : media.volume}
+                  aria-label={t('player.volume')}
+                  aria-valuetext={`${Math.round((muted ? 0 : media.volume) * 100)} %`}
+                  onChange={(event) => setVolume(event.target.valueAsNumber)}
+                />
+              </div>
             </div>
           </div>
 
-          <div className="player__heading">
-            <span className="player__title">{title}</span>
-            {subtitle === undefined ? undefined : (
-              <span className="player__subtitle">{subtitle}</span>
+          <div className="player__group">
+            {nextEpisode === undefined ? undefined : (
+              <button
+                type="button"
+                className="player__next"
+                onClick={() => playEpisode(nextEpisode)}
+              >
+                <NextEpisodeIcon size={18} />
+                {t('player.nextEpisode')}
+              </button>
             )}
+            {item.data?.kind === 'episode' && item.data.series !== undefined
+              ? controlButton({
+                  menu: 'episodes',
+                  label: t('player.episodes'),
+                  icon: <EpisodesIcon size={22} />,
+                  active: overlay === 'episodes',
+                  expanded: overlay === 'episodes',
+                  onClick: () =>
+                    setOverlay((open) => (open === 'episodes' ? undefined : 'episodes')),
+                })
+              : undefined}
+            {chapters.length > 0 ? menuButton('chapters', <ChaptersIcon size={22} />) : undefined}
+            {menuButton('languages', <SubtitlesIcon size={22} />)}
+            {menuButton('settings', <SettingsIcon size={22} />)}
+            {airPlay
+              ? controlButton({
+                  label: t('player.menu.airplay'),
+                  icon: <AirPlayIcon size={22} />,
+                  onClick: engine.airPlay.showPicker,
+                })
+              : undefined}
+            {controlButton({
+              label: fullscreen ? t('player.exitFullscreen') : t('player.fullscreen'),
+              icon: fullscreen ? <CornersInIcon size={22} /> : <CornersIcon size={22} />,
+              onClick: toggleFull,
+            })}
           </div>
-
-          {nextEpisode === undefined ? undefined : (
-            <button
-              type="button"
-              className="player__control"
-              aria-label={t('player.nextEpisode')}
-              onClick={() => playEpisode(nextEpisode)}
-            >
-              <NextEpisodeIcon size={22} />
-            </button>
-          )}
-          {item.data?.kind === 'episode' && item.data.series !== undefined ? (
-            <button
-              data-menu="episodes"
-              type="button"
-              className="player__control"
-              aria-label={t('player.episodes')}
-              aria-expanded={overlay === 'episodes'}
-              onClick={() => setOverlay((open) => (open === 'episodes' ? undefined : 'episodes'))}
-            >
-              <EpisodesIcon size={22} />
-            </button>
-          ) : undefined}
-          {chapters.length > 0 ? menuButton('chapters', <ChaptersIcon size={22} />) : undefined}
-          {menuButton('languages', <SubtitlesIcon size={22} />)}
-          {menuButton('settings', <SettingsIcon size={22} />)}
-          {engine.capabilities.pictureInPicture ? (
-            <button
-              type="button"
-              className="player__control player__control--pip"
-              aria-label={t('player.menu.pip')}
-              aria-pressed={pip}
-              onClick={engine.pictureInPicture.toggle}
-            >
-              <PictureInPictureIcon size={21} />
-            </button>
-          ) : undefined}
-          {airPlay ? (
-            <button
-              type="button"
-              className="player__control"
-              aria-label={t('player.menu.airplay')}
-              onClick={engine.airPlay.showPicker}
-            >
-              <AirPlayIcon size={21} />
-            </button>
-          ) : undefined}
-          <button
-            type="button"
-            className="player__control"
-            aria-label={fullscreen ? t('player.exitFullscreen') : t('player.fullscreen')}
-            onClick={toggleFull}
-          >
-            {fullscreen ? <CornersInIcon size={20} /> : <CornersIcon size={20} />}
-          </button>
         </div>
       </div>
     </div>

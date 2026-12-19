@@ -23,15 +23,6 @@ import { mediaUrl } from '../../../shared/api/media.ts'
 import { useServerEvent } from '../../../shared/events/events.ts'
 import { useErrorMessage } from '../../../shared/i18n/errors.ts'
 import { useNow } from '../../../shared/ui/use-now.ts'
-import {
-  CloseIcon,
-  Forward10Icon,
-  MutedIcon,
-  PauseIcon,
-  PlayIcon,
-  Rewind10Icon,
-  VolumeIcon,
-} from '../../../shared/ui/icons.tsx'
 import { isTextEntry } from '../../../shared/ui/focusable.ts'
 import { type Direction } from '../../../shared/ui/spatial-nav/geometry.ts'
 import { claimIntents } from '../../../shared/ui/spatial-nav/intents.ts'
@@ -78,10 +69,17 @@ import {
   AirPlayIcon,
   ChannelListIcon,
   ChannelStepIcon,
+  CloseIcon,
   CornersIcon,
   CornersInIcon,
   ExitArrowIcon,
+  Forward10Icon,
+  MutedIcon,
+  PauseIcon,
   PictureInPictureIcon,
+  PlayIcon,
+  Rewind10Icon,
+  VolumeIcon,
 } from './player-icons.tsx'
 import { focusedControlOf, type KeyInput, type LiveCommand, liveCommandFor } from './shortcuts.ts'
 import { usePictureBehindPage } from './use-picture-behind-page.ts'
@@ -238,18 +236,18 @@ const ChannelList = ({
   const sections = channels === undefined ? [] : channelSections(channels)
   return (
     <>
-      <div className="episodes-panel__head">
-        <h2 className="episodes-panel__title">{t('player.live.channels')}</h2>
+      <header className="p-menu-head">
+        <h2 className="p-menu-head__title">{t('player.live.channels')}</h2>
         <button
           type="button"
-          className="player__control player__control--small"
+          className="p-menu-head__close"
           aria-label={t('common.close')}
           onClick={onClose}
         >
-          <CloseIcon size={18} />
+          <CloseIcon size={16} />
         </button>
-      </div>
-      <div className="episodes-panel__list live-channels__list" data-arrow-list>
+      </header>
+      <div className="p-menu-list live-channels__list" data-arrow-list>
         {sections.map(({ id, group, channels: items }) => (
           <section key={id} className="live-channels__section">
             <h3 className="live-channels__group">
@@ -893,7 +891,7 @@ export const LivePlayerPage = ({
           {engine.capabilities.pictureInPicture ? (
             <button
               type="button"
-              className="player__control player__control--pip"
+              className="player__control player__control--pointer"
               aria-label={t('player.menu.pip')}
               aria-pressed={pip}
               onClick={engine.pictureInPicture.toggle}

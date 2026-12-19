@@ -12,7 +12,7 @@ import type {
   AdminPlaybackSessionDto,
   PlaybackSessionDto,
 } from '../../packages/shared/api/playback.ts'
-import { fr } from './i18n.ts'
+import { escapeRegExp, fr } from './i18n.ts'
 import { wakePlayer } from './media.ts'
 import {
   playbackFixtureCount,
@@ -159,13 +159,27 @@ export const openLanguagesMenu = async (page: Page, tab: LanguagesTab) => {
   return showLanguagesTab(page.getByRole('dialog', { name: fr.player.menu.title }), tab)
 }
 
-// The settings menu (speed, version, quality, playback info), open.
-export const openQualityMenu = async (page: Page) => {
+// The settings menu (quality, speed, Picture-in-Picture, playback info), open.
+export const openSettingsMenu = async (page: Page) => {
   await wakePlayer(page)
   await page.getByRole('button', { name: fr.player.menu.settings, exact: true }).click()
   const menu = page.getByRole('dialog', { name: fr.player.menu.settings })
   await expect(menu).toBeVisible()
   return menu
+}
+
+// The quality sub-menu of the settings (a row showing the current quality, then its options).
+export const openQualityMenu = async (page: Page) => {
+  const menu = await openSettingsMenu(page)
+  const row = menu.getByRole('button', {
+    name: new RegExp(`^${escapeRegExp(fr.player.menu.quality)}`),
+  })
+  // The row shows the current quality in words, never a codec.
+  await expect(row).toContainText(fr.player.menu.original)
+  await row.click()
+  const quality = page.getByRole('radiogroup', { name: fr.player.menu.quality, exact: true })
+  await expect(quality).toBeVisible()
+  return quality
 }
 
 export const captions = (page: Page) => page.locator('.captions')

@@ -36,6 +36,15 @@
   --material-glass-hover: rgba(72, 72, 78, 0.5);
   --material-panel: rgba(30, 30, 34, 0.6);
   --material-opaque: rgba(22, 22, 25, 0.97);
+  /*
+   * - glass-menu: the player's menus (§10.7), over the picture: a sober frosted
+   *   tint, lighter than panel so the picture stays readable behind the rows.
+   *   --material-menu-opaque is its stand-in where blur cannot run (an engine
+   *   drawing under the page: the blur has nothing to see).
+   */
+  --material-menu: rgba(22, 22, 26, 0.62);
+  --material-menu-opaque: rgba(22, 22, 26, 0.92);
+  --color-hairline: rgba(255, 255, 255, 0.1);
 
   --color-glass: var(--fill-2);
   --color-glass-strong: var(--fill-3);
@@ -116,6 +125,7 @@
   --blur-glass: blur(24px) saturate(160%);
   --blur-glass-dim: blur(24px) saturate(160%) brightness(0.6);
   --blur-panel: blur(40px) saturate(170%) brightness(0.7);
+  --blur-menu: blur(32px) saturate(120%);
   --blur-scrim: blur(12px);
 
   --control-height: 48px;

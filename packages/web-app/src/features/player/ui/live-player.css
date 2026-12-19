@@ -3,7 +3,14 @@
 /* The live player (§29.5): the channel in the middle of the controls, the channel list over the
    picture. Everything else is the player's own (player.css). */
 .live-heading {
+  flex: 1 1 120px;
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 0;
+  height: 56px;
+  margin: 0 8px;
 }
 
 .live-heading__logo {
@@ -123,8 +130,6 @@
 }
 
 .live-channels__list {
-  display: flex;
-  flex-direction: column;
   gap: 12px;
 }
 
@@ -136,12 +141,12 @@
 
 .live-channels__group {
   margin: 0;
-  padding: 6px 12px 4px;
+  padding: 8px 12px 4px;
   overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: 12px;
+  color: var(--color-text-secondary);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.08em;
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
@@ -164,12 +169,12 @@
   min-height: 52px;
   padding: 6px 12px;
   border: 0;
-  border-radius: var(--radius-button);
+  border-radius: 10px;
   background: transparent;
-  color: var(--color-text);
+  color: var(--color-text-strong);
   font-size: 14px;
   text-align: left;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.15s ease;
 }
 
 .live-channels__row:hover {
@@ -177,7 +182,7 @@
 }
 
 .live-channels__row[aria-current='true'] {
-  background: var(--fill-3);
+  background: var(--fill-2);
   color: var(--color-text-strong);
   font-weight: 600;
 }
@@ -202,7 +207,7 @@
 
 .live-channels__number {
   flex: 0 0 2.5em;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -222,7 +227,7 @@
 }
 
 .live-channels__now {
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   font-size: 12px;
   font-weight: 400;
 }
@@ -278,12 +283,11 @@
 
 @media (--compact) {
   .live-channels {
-    top: auto;
     width: auto;
-    height: min(60%, 460px);
+    max-height: min(72%, 560px);
   }
 
-  /* The player's heading stacks a title over its episode line; a channel stays on one line. */
+  /* The live heading sits in the controls row beside the play button. */
   .live-heading {
     flex-direction: row;
     align-items: center;

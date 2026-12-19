@@ -1,13 +1,4 @@
-import {
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
+import { type KeyboardEvent, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { versionLabels } from '@projo/i18n/versions'
@@ -18,31 +9,35 @@ import type {
   PlaybackSessionDto,
   SubtitleTrackDto,
 } from '@projo/shared/api/playback'
+import { canChoose, type SubtitleChoice } from '@projo/player/core/subtitles'
 
 import { formatClock } from '../../../shared/format/format.ts'
-import { currentLocale } from '../../../shared/i18n/index.ts'
 import { media } from '@projo/design/media'
-import { Switch } from '../../../shared/ui/controls.tsx'
-import { CheckIcon, CloseIcon } from '../../../shared/ui/icons.tsx'
-import { audioCodecLabel, languageName } from '../../item/media-labels.ts'
-import { tabStops } from './menu-focus.ts'
-import { MinusIcon, PlusSmallIcon } from './player-icons.tsx'
+import { focusMenu, tabStops } from './menu-focus.ts'
 import {
-  playbackRates,
-  rateAtRatio,
-  rateStepFrom,
-  ratioOfRate,
-  type SubtitleSettings,
-  thumbRatioWhileDragging,
-} from './player-settings.ts'
+  channelLayout,
+  delayDescription,
+  delayValue,
+  qualityDetail,
+  qualityLabel,
+  qualityValue,
+  speedLabel,
+  trackName,
+} from './menu-labels.ts'
 import {
-  canChoose,
-  clampDelay,
-  type SubtitleChoice,
-  subtitleDelayStepMs,
-  subtitleSizes,
-} from '@projo/player/core/subtitles'
-import { ratioAtPointer } from '@projo/player/core/timeline'
+  DelayStepper,
+  MenuAction,
+  MenuHeader,
+  MenuLink,
+  MenuOption,
+  MenuSection,
+  MenuSeparator,
+  MenuSwitch,
+  shiftedDelay,
+  TextSizeControl,
+} from './menu-parts.tsx'
+import { CheckIcon, CloseIcon, PictureInPictureIcon } from './player-icons.tsx'
+import { playbackRates, type SubtitleSettings } from './player-settings.ts'
 
 export type PlayerMenu = 'languages' | 'settings' | 'chapters'
 
@@ -64,116 +59,7 @@ const useWideMenu = () =>
     () => true,
   )
 
-const SegmentIndicator = ({ index, count }: { index: number; count: number }) => (
-  <span
-    className="menu-segments__indicator"
-    aria-hidden="true"
-    style={{
-      width: `calc((100% - 8px) / ${count})`,
-      transform: `translateX(${Math.max(index, 0) * 100}%)`,
-    }}
-  />
-)
-
-const CloseButton = ({ onClose }: { onClose: () => void }) => {
-  const { t } = useTranslation()
-  return (
-    <button type="button" className="menu-close" aria-label={t('common.close')} onClick={onClose}>
-      <CloseIcon size={18} />
-    </button>
-  )
-}
-
-const MenuHeader = ({ title, onClose }: { title: string; onClose: () => void }) => (
-  <header className="menu-header">
-    <h2 className="menu-header__title">{title}</h2>
-    <CloseButton onClose={onClose} />
-  </header>
-)
-
-const Option = ({
-  checked,
-  tabStop = checked,
-  disabled = false,
-  label,
-  tags = [],
-  detail,
-  onSelect,
-}: {
-  checked: boolean
-  // The group's one tab stop (menu-focus.ts): the checked option, else the first.
-  tabStop?: boolean | undefined
-  disabled?: boolean
-  label: string
-  tags?: readonly string[]
-  detail?: string | undefined
-  onSelect: () => void
-}) => (
-  <button
-    type="button"
-    role="radio"
-    className="menu-option"
-    aria-checked={checked}
-    aria-disabled={disabled}
-    tabIndex={tabStop ? 0 : -1}
-    onClick={() => {
-      if (!disabled && !checked) onSelect()
-    }}
-  >
-    <span className="menu-option__text">
-      <span className="menu-option__title">
-        <span className="menu-option__label">{label}</span>
-        {tags.map((tag) => (
-          <span key={tag} className="menu-option__tag">
-            {tag}
-          </span>
-        ))}
-      </span>
-      {detail === undefined || detail === '' ? undefined : (
-        <span className="menu-option__detail">{detail}</span>
-      )}
-    </span>
-    <span className="menu-option__dot" aria-hidden="true">
-      {checked ? <CheckIcon size={18} stroke={2.4} /> : undefined}
-    </span>
-  </button>
-)
-
-const Section = ({
-  title,
-  className,
-  children,
-  footer,
-  initialFocus = false,
-}: {
-  title: string
-  className?: string
-  children: ReactNode
-  footer?: ReactNode
-  // Where focus goes when the menu opens (menu-focus.ts).
-  initialFocus?: boolean
-}) => {
-  const id = useId()
-  return (
-    <section
-      className={`menu-section${className === undefined ? '' : ` ${className}`}`}
-      aria-labelledby={id}
-    >
-      <h3 id={id} className="menu-section__title">
-        {title}
-      </h3>
-      <div
-        role="radiogroup"
-        aria-labelledby={id}
-        className="menu-section__options"
-        data-initial-focus={initialFocus ? '' : undefined}
-      >
-        {children}
-      </div>
-      {footer}
-    </section>
-  )
-}
+/* ── subtitles and audio ─────────────────────────────────────────────────── */
 
 export const LanguagesMenu = ({
   session,
@@ -201,63 +87,42 @@ export const LanguagesMenu = ({
   sizeAdjustable: boolean
 }) => {
   const { t } = useTranslation()
-  const locale = currentLocale()
   const wide = useWideMenu()
   const baseId = useId()
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 })
   const tabs: LanguagesTab[] = ['audio', 'subtitles']
 
-  const channels = (count: number | undefined) =>
-    count === undefined
-      ? undefined
-      : count === 1
-        ? t('player.menu.mono')
-        : count === 2
-          ? t('player.menu.stereo')
-          : count === 6
-            ? '5.1'
-            : count === 8
-              ? '7.1'
-              : t('player.menu.channels', { count })
-
-  const audioLabel = (track: AudioTrackDto, position: number) =>
-    languageName(track.language, locale) ??
-    track.title ??
-    t('player.menu.track', { number: position + 1 })
-  const audioLabels = session.audioTracks.map((track, position) => audioLabel(track, position))
+  // Audio: the language in words, its layout below; two tracks of one language
+  // are told apart by their own title.
+  const audioLabels = session.audioTracks.map((track, position) => trackName(t, track, position))
   const audioDetail = (track: AudioTrackDto, position: number) =>
     [
-      languageName(track.language, locale) !== undefined &&
       audioLabels.filter((label) => label === audioLabels[position]).length > 1
         ? track.title
         : undefined,
-      channels(track.channels),
-      audioCodecLabel(track.codec),
+      channelLayout(t, track.channels),
     ]
       .filter((part) => part !== undefined && part !== '')
       .join(' · ')
 
-  const subtitleLabel = (track: SubtitleTrackDto, position: number) =>
-    languageName(track.language, locale) ??
-    track.title ??
-    t('player.menu.track', { number: position + 1 })
-  const subtitleTags = (track: SubtitleTrackDto) => [
-    ...(track.forced ? [t('player.menu.forced')] : []),
-    ...(track.sdh ? [t('player.menu.sdh')] : []),
-    ...(track.delivery === 'burn_in' ? [t('player.menu.image')] : []),
-  ]
-  const subtitleKeys = session.subtitleTracks.map((track, position) =>
-    [subtitleLabel(track, position), ...subtitleTags(track)].join('|'),
+  const subtitleLabels = session.subtitleTracks.map((track, position) =>
+    trackName(t, track, position),
   )
+  const subtitleFlags = (track: SubtitleTrackDto) =>
+    [
+      ...(track.forced ? [t('player.menu.forced')] : []),
+      ...(track.sdh ? [t('player.menu.sdh')] : []),
+    ].join(' · ')
   const subtitleDetail = (track: SubtitleTrackDto, position: number) => {
     if (track.delivery === 'unsupported') return t('player.menu.unsupported')
-    if (track.id === subtitleId && session.burnIn) return t('player.burnIn')
-    const twins = session.subtitleTracks.filter(
-      (_other, index) => subtitleKeys[index] === subtitleKeys[position],
+    // Two tracks alike in every word shown: say where each comes from.
+    const twin = session.subtitleTracks.some(
+      (other, index) =>
+        other.id !== track.id &&
+        subtitleLabels[index] === subtitleLabels[position] &&
+        subtitleFlags(other) === subtitleFlags(track),
     )
-    return twins.some((other) => other.origin !== track.origin)
-      ? t(`player.menu.origin.${track.origin}`)
-      : undefined
+    const parts = [subtitleFlags(track), twin ? t(`player.menu.origin.${track.origin}`) : undefined]
+    return parts.filter((part) => part !== undefined && part !== '').join(' · ') || undefined
   }
 
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -270,12 +135,10 @@ export const LanguagesMenu = ({
   }
 
   const subtitlesOff = subtitleId === undefined
-  const delay = subtitleSettings.delayMs
-  const delayText = `${delay > 0 ? '+' : delay < 0 ? '−' : ''}${number.format(Math.abs(delay) / 1000)} s`
   const shiftDelay = (stepMs: number) =>
     onSubtitleSettings((settings) => ({
       ...settings,
-      delayMs: stepMs === 0 ? 0 : clampDelay(settings.delayMs + stepMs),
+      delayMs: shiftedDelay(settings.delayMs, stepMs),
     }))
 
   const audioStops = tabStops(session.audioTracks.map((track) => track.index === audioIndex))
@@ -284,32 +147,30 @@ export const LanguagesMenu = ({
     ...session.subtitleTracks.map((track) => track.id === subtitleId),
   ])
   const audioOptions = session.audioTracks.map((track, position) => (
-    <Option
+    <MenuOption
       key={track.index}
       checked={track.index === audioIndex}
       tabStop={audioStops[position]}
-      label={audioLabel(track, position)}
-      detail={audioDetail(track, position)}
+      label={audioLabels[position] ?? ''}
+      detail={audioDetail(track, position) || undefined}
       onSelect={() => onAudio(track)}
     />
   ))
-
   const subtitleOptions = (
     <>
-      <Option
+      <MenuOption
         checked={subtitlesOff}
         tabStop={subtitleStops[0]}
         label={t('player.menu.off')}
         onSelect={() => onSubtitle({ kind: 'off' })}
       />
       {session.subtitleTracks.map((track, position) => (
-        <Option
+        <MenuOption
           key={track.id}
           checked={track.id === subtitleId}
           tabStop={subtitleStops[position + 1]}
           disabled={!canChoose(track)}
-          label={subtitleLabel(track, position)}
-          tags={subtitleTags(track)}
+          label={subtitleLabels[position] ?? ''}
           detail={subtitleDetail(track, position)}
           onSelect={() => onSubtitle({ kind: 'track', track })}
         />
@@ -317,102 +178,85 @@ export const LanguagesMenu = ({
     </>
   )
 
-  const sizeIndex = subtitleSizes.indexOf(subtitleSettings.size)
-  const subtitleStyle = (
-    <div className={`menu-style${subtitlesOff ? ' menu-style--off' : ''}`}>
+  // Text size and subtitle timing, under one hairline: two 48px rows, no gap.
+  const subtitleControls = (
+    <div className="p-menu-controls">
       {sizeAdjustable ? (
-        <div className="menu-setting">
-          <span className="menu-setting__label">{t('player.menu.size')}</span>
-          <div className="menu-segments" role="radiogroup" aria-label={t('player.menu.size')}>
-            <SegmentIndicator index={sizeIndex} count={subtitleSizes.length} />
-            {subtitleSizes.map((size) => (
-              <button
-                key={size}
-                type="button"
-                role="radio"
-                className={`menu-segments__item menu-size--${size}`}
-                aria-checked={subtitleSettings.size === size}
-                tabIndex={subtitleSettings.size === size ? 0 : -1}
-                aria-label={t(`player.menu.sizes.${size}`)}
-                title={t(`player.menu.sizes.${size}`)}
-                disabled={subtitlesOff}
-                onClick={() => onSubtitleSettings((settings) => ({ ...settings, size }))}
-              >
-                A
-              </button>
-            ))}
-          </div>
+        <div className="p-menu-ctl">
+          <span className="p-menu-ctl__main">
+            <span className="p-menu-ctl__label">{t('player.menu.size')}</span>
+            <span className="p-menu-ctl__detail">
+              {t(`player.menu.sizes.${subtitleSettings.size}`)}
+            </span>
+          </span>
+          <TextSizeControl
+            size={subtitleSettings.size}
+            disabled={subtitlesOff}
+            onSize={(size) => onSubtitleSettings((settings) => ({ ...settings, size }))}
+          />
         </div>
       ) : undefined}
-      <div className="menu-setting">
-        <span className="menu-setting__label">{t('player.menu.delay')}</span>
-        <div className="menu-stepper">
-          <button
-            type="button"
-            className="menu-stepper__button"
-            aria-label={t('player.menu.delayEarlier')}
-            disabled={subtitlesOff}
-            onClick={() => shiftDelay(-subtitleDelayStepMs)}
-          >
-            <MinusIcon size={16} />
-          </button>
-          <button
-            type="button"
-            className={`menu-stepper__value${delay === 0 ? ' menu-stepper__value--zero' : ''}`}
-            aria-label={t('player.menu.delayReset', { value: delayText })}
-            disabled={subtitlesOff}
-            onClick={() => shiftDelay(0)}
-          >
-            {delayText}
-          </button>
-          <button
-            type="button"
-            className="menu-stepper__button"
-            aria-label={t('player.menu.delayLater')}
-            disabled={subtitlesOff}
-            onClick={() => shiftDelay(subtitleDelayStepMs)}
-          >
-            <PlusSmallIcon size={16} />
-          </button>
-        </div>
+      <div className="p-menu-ctl">
+        <span className="p-menu-ctl__main">
+          <span className="p-menu-ctl__label">{t('player.menu.delay')}</span>
+          <span className="p-menu-ctl__detail">
+            {delayDescription(t, subtitleSettings.delayMs)}
+          </span>
+        </span>
+        <DelayStepper
+          delayMs={subtitleSettings.delayMs}
+          valueText={delayValue(subtitleSettings.delayMs)}
+          disabled={subtitlesOff}
+          onShift={shiftDelay}
+        />
       </div>
     </div>
   )
 
+  // Wide: two columns, whitespace between them and no divider.
   if (wide)
     return (
-      <div className="tracks-menu tracks-menu--wide">
-        <div className="tracks-menu__columns">
-          <Section
-            title={t('player.menu.audio')}
-            className="menu-section--column"
-            initialFocus={tab === 'audio'}
-          >
-            {audioOptions}
-          </Section>
-          <Section
-            title={t('player.menu.subtitles')}
-            className="menu-section--column"
-            footer={subtitleStyle}
-            initialFocus={tab === 'subtitles'}
-          >
-            {subtitleOptions}
-          </Section>
+      <div className="p-menu p-menu--wide">
+        <MenuHeader title={t('player.menu.title')} onClose={onClose} />
+        <div className="p-menu-cols">
+          <div className="p-menu-col">
+            <MenuSection title={t('player.menu.audio')} />
+            <div
+              className="p-menu-list"
+              role="radiogroup"
+              aria-label={t('player.menu.audio')}
+              data-initial-focus={tab === 'audio' ? '' : undefined}
+            >
+              {audioOptions}
+            </div>
+          </div>
+          <div className="p-menu-col">
+            <MenuSection title={t('player.menu.subtitles')} />
+            <div
+              className="p-menu-list"
+              role="radiogroup"
+              aria-label={t('player.menu.subtitles')}
+              data-initial-focus={tab === 'subtitles' ? '' : undefined}
+            >
+              {subtitleOptions}
+            </div>
+          </div>
         </div>
-        <CloseButton onClose={onClose} />
+        <MenuSeparator />
+        {subtitleControls}
       </div>
     )
 
+  // Narrow: the two columns become tabs, one panel at a time.
   return (
-    <div className="tracks-menu tracks-menu--compact">
-      <header className="menu-header menu-header--tabs">
+    <div className="p-menu">
+      <header className="p-menu-head p-menu-head--tabs">
         <div
-          className="menu-segments tracks-menu__tabs"
+          className="p-menu-tabs"
           role="tablist"
           aria-label={t('player.menu.title')}
           onKeyDown={onTabKey}
         >
-          <SegmentIndicator index={tabs.indexOf(tab)} count={tabs.length} />
           {tabs.map((name) => (
             <button
               key={name}
@@ -420,7 +264,7 @@ export const LanguagesMenu = ({
               role="tab"
               id={`${baseId}-tab-${name}`}
               data-tab={name}
-              className="menu-segments__item"
+              className="p-menu-tabs__item"
               aria-selected={name === tab}
               aria-controls={`${baseId}-panel-${name}`}
               tabIndex={name === tab ? 0 : -1}
@@ -430,24 +274,31 @@ export const LanguagesMenu = ({
             </button>
           ))}
         </div>
-        <CloseButton onClose={onClose} />
+        <button
+          type="button"
+          className="p-menu-head__close"
+          aria-label={t('common.close')}
+          onClick={onClose}
+        >
+          <CloseIcon size={16} />
+        </button>
       </header>
 
-      <div className="tracks-menu__panels">
+      <div className="p-menu-panels">
         {tabs.map((name) => (
           <div
             key={name}
             id={`${baseId}-panel-${name}`}
-            className="tracks-menu__panel"
+            className="p-menu-panel"
             role="tabpanel"
             aria-labelledby={`${baseId}-tab-${name}`}
             data-active={name === tab ? '' : undefined}
             inert={name !== tab}
           >
-            <div className="menu-list" role="radiogroup" aria-label={t(`player.menu.${name}`)}>
+            <div className="p-menu-list" role="radiogroup" aria-label={t(`player.menu.${name}`)}>
               {name === 'audio' ? audioOptions : subtitleOptions}
             </div>
-            {name === 'subtitles' ? subtitleStyle : undefined}
+            {name === 'subtitles' ? subtitleControls : undefined}
           </div>
         ))}
       </div>
@@ -455,116 +306,18 @@ export const LanguagesMenu = ({
   )
 }
 
-const SpeedSlider = ({
-  rate,
-  onRate,
-  label,
-  valueText,
-  number,
-}: {
-  rate: number
-  onRate: (rate: number) => void
-  label: string
-  valueText: string
-  number: Intl.NumberFormat
-}) => {
-  const [drag, setDrag] = useState<number>()
-  const percent = (value: number) => `${ratioOfRate(value) * 100}%`
-  const thumbRatio = drag ?? ratioOfRate(rate)
-  const thumb = `${thumbRatio * 100}%`
+/* ── settings, and its sub-menus ─────────────────────────────────────────── */
 
-  const dragTo = (event: PointerEvent<HTMLDivElement>) => {
-    const ratio = ratioAtPointer(event.clientX, event.currentTarget.getBoundingClientRect())
-    setDrag(thumbRatioWhileDragging(ratio))
-    const next = rateAtRatio(ratio)
-    if (next === rate) return
-    if ('vibrate' in navigator) navigator.vibrate(8)
-    onRate(next)
-  }
+type SettingsPage = 'root' | 'quality' | 'speed' | 'version'
 
-  // ↑/↓ leave the slider for the menu's other settings (menu-focus.ts).
-  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const next =
-      event.key === 'ArrowRight' || event.key === 'PageUp'
-        ? rateStepFrom(rate, 1)
-        : event.key === 'ArrowLeft' || event.key === 'PageDown'
-          ? rateStepFrom(rate, -1)
-          : event.key === 'Home'
-            ? playbackRates[0]
-            : event.key === 'End'
-              ? playbackRates[playbackRates.length - 1]
-              : undefined
-    if (next === undefined) return
-    event.preventDefault()
-    onRate(next)
-  }
-
-  return (
-    <div className="speed-slider">
-      <div
-        className="speed-slider__control"
-        role="slider"
-        tabIndex={0}
-        aria-label={label}
-        aria-valuemin={playbackRates[0]}
-        aria-valuemax={playbackRates[playbackRates.length - 1]}
-        aria-valuenow={rate}
-        aria-valuetext={valueText}
-        data-dragging={drag === undefined ? undefined : ''}
-        onKeyDown={onKeyDown}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return
-          event.currentTarget.setPointerCapture(event.pointerId)
-          dragTo(event)
-        }}
-        onPointerMove={(event) => {
-          if (drag !== undefined) dragTo(event)
-        }}
-        onPointerUp={() => setDrag(undefined)}
-        onPointerCancel={() => setDrag(undefined)}
-      >
-        <span className="speed-slider__track" aria-hidden="true">
-          <span className="speed-slider__fill" style={{ width: thumb }} />
-          {playbackRates.map((value) => (
-            <span
-              key={value}
-              className="speed-slider__detent"
-              data-passed={ratioOfRate(value) <= thumbRatio ? '' : undefined}
-              style={{ left: percent(value) }}
-            />
-          ))}
-        </span>
-        <span className="speed-slider__thumb" aria-hidden="true" style={{ left: thumb }} />
-      </div>
-      <div className="speed-slider__labels" aria-hidden="true">
-        {playbackRates.map((value) => (
-          <button
-            key={value}
-            type="button"
-            tabIndex={-1}
-            className="speed-slider__label"
-            data-current={value === rate ? '' : undefined}
-            style={{ left: percent(value) }}
-            onClick={() => onRate(value)}
-          >
-            {number.format(value)}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
-/**
- * Speed, then version and quality when there is a choice, then the playback
- * info switch (§10.7).
- */
 export const SettingsMenu = ({
   session,
   rate,
   onRate,
   onQuality,
   onVersion,
+  pipAvailable,
+  onPip,
   infoShown,
   onInfoShown,
   onClose,
@@ -574,78 +327,172 @@ export const SettingsMenu = ({
   onRate: (rate: number) => void
   onQuality: (quality: PlaybackQuality) => void
   onVersion: (sourceId: string) => void
+  pipAvailable: boolean
+  onPip: () => void
   infoShown: boolean
   onInfoShown: (shown: boolean) => void
   onClose: () => void
 }) => {
   const { t } = useTranslation()
-  const speedTitleId = useId()
-  const infoLabelId = useId()
-  const number = new Intl.NumberFormat(currentLocale(), { maximumFractionDigits: 2 })
-  const rateText = `${number.format(rate)}×`
+  const [page, setPage] = useState<SettingsPage>('root')
+  // The sub-menu the settings came back from: its row takes focus again.
+  const [opened, setOpened] = useState<SettingsPage>('root')
+  const rootRef = useRef<HTMLDivElement | undefined>(undefined)
+  const listRef = useRef<HTMLDivElement | undefined>(undefined)
+
+  const open = (next: SettingsPage) => {
+    setOpened(next)
+    setPage(next)
+  }
+  const back = () => setPage('root')
+
+  // A sub-menu takes focus when it opens (its checked option, else its first
+  // control); going back hands focus to the row that opened it.
+  useEffect(() => {
+    if (page === 'root') {
+      rootRef.current?.querySelector<HTMLElement>(`[data-opens="${opened}"]`)?.focus()
+      return
+    }
+    focusMenu(listRef.current?.closest<HTMLElement>('[data-player-overlay]') ?? undefined)
+  }, [page, opened])
+
+  const qualities =
+    session.availableQualities.length > 0 ? session.availableQualities : (['original'] as const)
+  const qualityStops = tabStops(qualities.map((quality) => quality === session.quality))
   const versionNames = versionLabels(
     t,
     session.versions.map((version) => version.version),
   )
-  const qualities =
-    session.availableQualities.length > 0 ? session.availableQualities : (['original'] as const)
-  const qualityStops = tabStops(qualities.map((quality) => quality === session.quality))
   const versionStops = tabStops(session.versions.map((version) => version.selected))
-  const qualityOptions = qualities.map((quality, position) => (
-    <Option
-      key={quality}
-      checked={quality === session.quality}
-      tabStop={qualityStops[position]}
-      label={quality === 'original' ? t('player.menu.original') : quality}
-      onSelect={() => onQuality(quality)}
-    />
-  ))
+
+  if (page === 'quality')
+    return (
+      <div className="p-menu">
+        <MenuHeader title={t('player.menu.quality')} onBack={back} onClose={onClose} />
+        <div
+          ref={(node) => {
+            listRef.current = node ?? undefined
+          }}
+          className="p-menu-list"
+          role="radiogroup"
+          aria-label={t('player.menu.quality')}
+          data-initial-focus
+        >
+          {qualities.map((quality, position) => (
+            <MenuOption
+              key={quality}
+              checked={quality === session.quality}
+              tabStop={qualityStops[position]}
+              label={qualityLabel(t, quality)}
+              detail={qualityDetail(t, quality, session.media)}
+              onSelect={() => onQuality(quality)}
+            />
+          ))}
+        </div>
+      </div>
+    )
+
+  if (page === 'speed')
+    return (
+      <div className="p-menu">
+        <MenuHeader title={t('player.menu.speed')} onBack={back} onClose={onClose} />
+        <div
+          ref={(node) => {
+            listRef.current = node ?? undefined
+          }}
+          className="p-menu-list"
+          role="radiogroup"
+          aria-label={t('player.menu.speed')}
+          data-initial-focus
+        >
+          {playbackRates.map((value) => (
+            <MenuOption
+              key={value}
+              checked={value === rate}
+              label={speedLabel(t, value)}
+              onSelect={() => onRate(value)}
+            />
+          ))}
+        </div>
+      </div>
+    )
+
+  if (page === 'version')
+    return (
+      <div className="p-menu">
+        <MenuHeader title={t('player.menu.version')} onBack={back} onClose={onClose} />
+        <div
+          ref={(node) => {
+            listRef.current = node ?? undefined
+          }}
+          className="p-menu-list"
+          role="radiogroup"
+          aria-label={t('player.menu.version')}
+          data-initial-focus
+        >
+          {session.versions.map((version, position) => (
+            <MenuOption
+              key={version.sourceId}
+              checked={version.selected}
+              tabStop={versionStops[position]}
+              label={versionNames[position] ?? ''}
+              onSelect={() => onVersion(version.sourceId)}
+            />
+          ))}
+        </div>
+      </div>
+    )
+
   return (
-    <>
+    <div className="p-menu">
       <MenuHeader title={t('player.menu.settings')} onClose={onClose} />
-      <div className="menu-list settings-menu__sections">
-        <section className="menu-section" aria-labelledby={speedTitleId}>
-          <h3 id={speedTitleId} className="menu-section__title">
-            {t('player.menu.speed')}
-            <span className="menu-section__value" aria-hidden="true">
-              {' · '}
-              {rateText}
-            </span>
-          </h3>
-          <SpeedSlider
-            rate={rate}
-            onRate={onRate}
-            label={t('player.menu.speed')}
-            valueText={rateText}
-            number={number}
-          />
-        </section>
-        {hasQualityChoice(session) && session.versions.length > 1 ? (
-          <Section title={t('player.menu.version')}>
-            {session.versions.map((version, position) => (
-              <Option
-                key={version.sourceId}
-                checked={version.selected}
-                tabStop={versionStops[position]}
-                label={versionNames[position] ?? ''}
-                onSelect={() => onVersion(version.sourceId)}
-              />
-            ))}
-          </Section>
-        ) : undefined}
+      <div
+        ref={(node) => {
+          rootRef.current = node ?? undefined
+        }}
+        className="p-menu-list"
+        data-initial-focus
+      >
         {hasQualityChoice(session) ? (
-          <Section title={t('player.menu.quality')}>{qualityOptions}</Section>
+          <MenuLink
+            opens="quality"
+            label={t('player.menu.quality')}
+            value={qualityValue(t, session.quality, session.media)}
+            onOpen={() => open('quality')}
+          />
         ) : undefined}
+        {session.versions.length > 1 ? (
+          <MenuLink
+            opens="version"
+            label={t('player.menu.version')}
+            value={
+              versionNames[session.versions.findIndex((version) => version.selected)] ??
+              t('player.menu.version')
+            }
+            onOpen={() => open('version')}
+          />
+        ) : undefined}
+        <MenuLink
+          opens="speed"
+          label={t('player.menu.speed')}
+          value={speedLabel(t, rate)}
+          onOpen={() => open('speed')}
+        />
+        <MenuSeparator />
+        {pipAvailable ? (
+          <MenuAction
+            label={t('player.menu.pip')}
+            icon={<PictureInPictureIcon size={20} />}
+            onAct={onPip}
+          />
+        ) : undefined}
+        <MenuSwitch label={t('player.info.title')} checked={infoShown} onChange={onInfoShown} />
       </div>
-      <div className="menu-info">
-        <span id={infoLabelId} className="menu-info__label">
-          {t('player.info.title')}
-        </span>
-        <Switch checked={infoShown} labelId={infoLabelId} onChange={onInfoShown} />
-      </div>
-    </>
+    </div>
   )
 }
+
+/* ── chapters ────────────────────────────────────────────────────────────── */
 
 export const ChaptersMenu = ({
   chapters,
@@ -664,31 +511,37 @@ export const ChaptersMenu = ({
     listRef.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
   }, [])
   return (
-    <>
+    <div className="p-menu">
       <MenuHeader title={t('player.menu.chapters')} onClose={onClose} />
       <ol
         ref={(node) => {
           listRef.current = node ?? undefined
         }}
-        className="menu-list menu-chapters"
+        className="p-menu-list"
         data-arrow-list
+        data-initial-focus
       >
         {chapters.map((chapter, position) => (
           <li key={chapter.startMs}>
             <button
               type="button"
-              className="menu-chapter"
+              className="p-menu-row"
               aria-current={position === chapterIndex ? 'true' : undefined}
               onClick={() => onChapter(chapter.startMs)}
             >
-              <span className="menu-chapter__title">
-                {chapter.title ?? t('player.menu.chapterNumber', { number: position + 1 })}
+              <span className="p-menu-row__main">
+                <span className="p-menu-row__label">
+                  {chapter.title ?? t('player.menu.chapterNumber', { number: position + 1 })}
+                </span>
               </span>
-              <span className="menu-chapter__time">{formatClock(chapter.startMs)}</span>
+              <span className="p-menu-row__value">{formatClock(chapter.startMs)}</span>
+              <span className="p-menu-row__check" aria-hidden="true">
+                {position === chapterIndex ? <CheckIcon size={18} /> : undefined}
+              </span>
             </button>
           </li>
         ))}
       </ol>
-    </>
+    </div>
   )
 }
