@@ -16,7 +16,8 @@ import { displayScale, type Thumbnail } from '@projo/player/core/trickplay'
 
 const percent = (ratio: number) => `${(ratio * 100).toFixed(3)}%`
 
-const thumbnailMaxWidth = 192
+// The preview thumbnail's width over the bar (§10.7).
+const thumbnailMaxWidth = 224
 
 type Hover = { ratio: number; x: number; width: number }
 
@@ -148,18 +149,26 @@ export const Timeline = ({
           className="timeline__buffer"
           style={{ width: percent(ratioOf(bufferedMs, totalMs)) }}
         />
-        {zones.map((zone) => (
-          <span
-            key={`${zone.type}-${zone.left}`}
-            className="timeline__zone"
-            style={{ left: percent(zone.left), width: percent(zone.width) }}
-          />
-        ))}
         <span
           className={`timeline__played${drag === undefined ? '' : ' timeline__played--dragging'}`}
           style={{ width: percent(shownRatio) }}
         />
+        {/* An intro or credits range: a gap on both sides, drawn over the track. */}
+        {zones.map((zone) => (
+          <span
+            key={`${zone.type}-${zone.left}`}
+            className={`timeline__zone timeline__zone--${zone.type}`}
+            style={{ left: percent(zone.left), width: percent(zone.width) }}
+          />
+        ))}
       </span>
+      {drag === undefined && hover === undefined ? undefined : (
+        <span
+          className="timeline__hover-line"
+          style={{ left: percent(previewRatio ?? shownRatio) }}
+          aria-hidden="true"
+        />
+      )}
       <span
         className={`timeline__knob${drag === undefined ? '' : ' timeline__knob--dragging'}`}
         style={{ left: percent(shownRatio) }}
@@ -168,7 +177,9 @@ export const Timeline = ({
       {previewMs === undefined || hover === undefined ? undefined : (
         <span className="timeline__preview" style={{ left: `${previewX}px` }} aria-hidden="true">
           {thumbnail === undefined ? undefined : <ThumbnailFrame thumbnail={thumbnail} />}
-          <span className="timeline__preview-text">
+          <span
+            className={`timeline__preview-text${thumbnail === undefined ? ' timeline__preview-text--bare' : ''}`}
+          >
             {chapter === undefined ? undefined : (
               <span className="timeline__preview-chapter">
                 {chapterLabel(t, chapter, chapterIndex)}

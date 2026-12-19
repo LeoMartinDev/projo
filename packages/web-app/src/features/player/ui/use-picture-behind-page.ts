@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import type { SubtitleSize } from '@projo/player/core/subtitles'
 
 import type { WebPlayerEngine } from '../web-engine.ts'
+import { chromeGapPx } from './use-controls-inset.ts'
 import { useStore } from './use-store.ts'
 
 // On the document while a picture is under the page (app.css lets it through).
@@ -72,14 +73,10 @@ export const usePictureBehindPage = ({
   return behind
 }
 
-const pixelsOf = (element: HTMLElement, property: string) => {
-  const value = Number.parseFloat(getComputedStyle(element).getPropertyValue(property))
-  return Number.isFinite(value) ? value : 0
-}
-
 /**
  * Subtitles the engine draws (§10.4, §10.7): their size, and their place
  * above the controls or the countdown bubble, as the overlay's captions.
+ * `inset` is the measured top of the chrome (use-controls-inset.ts).
  */
 export const useEngineSubtitles = ({
   engine,
@@ -87,12 +84,14 @@ export const useEngineSubtitles = ({
   size,
   raised,
   aboveToast,
+  inset,
 }: {
   engine: WebPlayerEngine
   container: HTMLElement | undefined
   size: SubtitleSize
   raised: boolean
   aboveToast: boolean
+  inset: number | undefined
 }): void => {
   const drawn = engine.capabilities.subtitles === 'engine'
 
@@ -101,13 +100,9 @@ export const useEngineSubtitles = ({
   }, [drawn, engine, size])
 
   useEffect(() => {
-    if (!drawn || container === undefined) return
+    if (!drawn || container === undefined || inset === undefined) return
     engine.engineSubtitles.setBottom(
-      aboveToast
-        ? pixelsOf(container, '--player-chrome-bottom') + aboveToastGapPx
-        : raised
-          ? pixelsOf(container, '--player-controls-inset') + raisedGapPx
-          : 0,
+      aboveToast ? inset + chromeGapPx + aboveToastGapPx : raised ? inset + raisedGapPx : 0,
     )
-  }, [drawn, engine, container, raised, aboveToast])
+  }, [drawn, engine, container, raised, aboveToast, inset])
 }

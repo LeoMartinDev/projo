@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import type { MeResponse } from '../../packages/shared/api/auth.ts'
 import type { ItemDetailDto } from '../../packages/shared/api/catalog.ts'
 import { expect, test } from '../support/fixtures.ts'
-import { fr } from '../support/i18n.ts'
+import { fr, tr } from '../support/i18n.ts'
 import { currentTime, wakePlayer } from '../support/media.ts'
 import { expectPlayingPast, playerVideo, signInMember } from '../support/playback.ts'
 import { seriesTimeline } from '../support/playback-library.ts'
@@ -208,7 +208,7 @@ test('keyboard only: profile, series, episode, skip the intro, subtitles, back t
     await expect(opener).toBeFocused()
   })
 
-  await test.step('the settings menu opens on the speed: ←/→ step it, ↓/↑ leave it and come back', async () => {
+  await test.step('the settings menu takes focus; Enter opens the speed, ←/→ and Enter pick, Esc goes back', async () => {
     const opener = page.getByRole('button', { name: fr.player.menu.settings, exact: true })
     await pressUntil(
       page,
@@ -219,19 +219,25 @@ test('keyboard only: profile, series, episode, skip the intro, subtitles, back t
     await page.keyboard.press('Enter')
     const menu = page.getByRole('dialog', { name: fr.player.menu.settings })
     await expect(menu).toBeVisible()
-    const slider = menu.getByRole('slider')
-    await expect(slider).toBeFocused()
+    // The menu opens on its first row, the quality (here one file only: no choice).
+    const speedRow = menu.getByRole('button', { name: new RegExp(`^${fr.player.menu.speed}`) })
+    await expect(speedRow).toBeFocused()
+    await expect(speedRow).toContainText(fr.player.menu.speedNormal)
+    await page.keyboard.press('Enter')
+    const speeds = page.getByRole('radiogroup', { name: fr.player.menu.speed, exact: true })
+    await expect(speeds.getByRole('radio', { name: fr.player.menu.speedNormal })).toBeFocused()
     const rate = () => video.evaluate((element: HTMLVideoElement) => element.playbackRate)
-    await page.keyboard.press('ArrowRight')
-    await expect.poll(rate).toBe(1.5)
-    await page.keyboard.press('ArrowLeft')
-    await expect.poll(rate).toBe(1)
     await page.keyboard.press('ArrowDown')
-    await expect(slider).not.toBeFocused()
-    expect((await focused(page)).dialog, '↓ stays in the menu').toBe(fr.player.menu.settings)
-    expect(await rate(), '↓ left the speed alone').toBe(1)
+    await page.keyboard.press('Enter')
+    await expect.poll(rate).toBe(1.5)
     await page.keyboard.press('ArrowUp')
-    await expect(slider).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect.poll(rate).toBe(1)
+    // The back chevron returns to the settings; Escape closes the menu.
+    await menu
+      .getByRole('button', { name: tr(fr.player.menu.backTo, { title: fr.player.menu.speed }) })
+      .click()
+    await expect(speeds).toBeHidden()
     await page.keyboard.press('Escape')
     await expect(menu).toBeHidden()
     await expect(opener).toBeFocused()
@@ -623,7 +629,7 @@ test('gamepad: d-pad and stick, A and B on the home, Y for a card’s menu, X, L
     expect(await paused()).toBe(true)
   })
 
-  await test.step('player: A on the controls, → to Settings, A opens it on the speed, → steps it, ↓ steps through the quality options, B closes it', async () => {
+  await test.step('player: A on the controls, → to Settings, A opens it on its first row, ↓ to the speed, A opens it, B closes it', async () => {
     await fake.press(pad.a)
     await expect(page.locator('.player__control--play')).toBeFocused()
     for (let press = 0; press < 12; press += 1) {
@@ -634,27 +640,26 @@ test('gamepad: d-pad and stick, A and B on the home, Y for a card’s menu, X, L
     await fake.press(pad.a)
     const menu = page.getByRole('dialog', { name: fr.player.menu.settings })
     await expect(menu).toBeVisible()
-    await expect(menu.getByRole('slider')).toBeFocused()
+    // The first row of the settings: the quality of a file that has a choice.
+    const qualityRow = menu.getByRole('button', { name: new RegExp(`^${fr.player.menu.quality}`) })
+    await expect(qualityRow).toBeFocused()
+    await fake.press(pad.down)
+    await expect(
+      menu.getByRole('button', { name: new RegExp(`^${fr.player.menu.speed}`) }),
+    ).toBeFocused()
+    await fake.press(pad.a)
+    const speeds = page.getByRole('radiogroup', { name: fr.player.menu.speed, exact: true })
+    await expect(speeds.getByRole('radio', { name: fr.player.menu.speedNormal })).toBeFocused()
     const rate = () => video.evaluate((element: HTMLVideoElement) => element.playbackRate)
     expect(await rate()).toBe(1)
-    await fake.press(pad.right)
-    await expect.poll(rate).toBe(1.5)
-
     await fake.press(pad.down)
     const first = await focused(page)
-    expect(first.role, '↓ leaves the slider for an option').toBe('radio')
-    expect(first.dialog).toBe(fr.player.menu.settings)
-    const checkedOf = (label: string) =>
-      menu.getByRole('radio', { name: label, exact: true }).getAttribute('aria-checked')
-    const before = await checkedOf(first.label)
-    await fake.press(pad.down)
-    const next = await focused(page)
-    expect(next.role).toBe('radio')
-    expect(next.label).not.toBe(first.label)
-    expect(await checkedOf(first.label), '↓ moves focus, it picks nothing').toBe(before)
+    expect(first.role, '↓ moves through the speeds').toBe('radio')
+    expect(first.label).not.toBe(fr.player.menu.speedNormal)
+    expect(await rate(), '↓ moves focus, it picks nothing').toBe(1)
     // From an option out of the Tab order, ↑ steps back (focus is not lost).
     await fake.press(pad.up)
-    expect((await focused(page)).label).toBe(first.label)
+    expect((await focused(page)).label).toBe(fr.player.menu.speedNormal)
     await fake.press(pad.b)
     await expect(menu).toBeHidden()
     await expect(

@@ -53,11 +53,20 @@ const initialFocusIn = (menu: HTMLElement) => {
   return preferred ?? tabbablesIn(scope)[0] ?? tabbablesIn(menu)[0]
 }
 
+/**
+ * Moves focus into the menu: the element marked `data-initial-focus` (a list of
+ * options), else the menu itself; its checked option, else its first control.
+ */
+export const focusMenu = (menu: HTMLElement | undefined) => {
+  if (menu === undefined) return
+  initialFocusIn(menu)?.focus()
+}
+
 /** Moves focus into the menu once it opens (`key`: which menu). */
 export const useMenuFocus = (menu: HTMLElement | undefined, key: string | undefined) => {
   useEffect(() => {
     if (menu === undefined || key === undefined) return
-    initialFocusIn(menu)?.focus()
+    focusMenu(menu)
   }, [menu, key])
 }
 
