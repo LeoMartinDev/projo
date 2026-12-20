@@ -47,9 +47,7 @@ test('title card: keyboard navigation reaches every field and action of the sign
     focused.push(
       await page.evaluate(() => {
         const el = document.activeElement
-        return el instanceof HTMLElement
-          ? (el.id || el.getAttribute('aria-label') || el.tagName)
-          : ''
+        return el instanceof HTMLElement ? el.id || el.getAttribute('aria-label') || el.tagName : ''
       }),
     )
   }
