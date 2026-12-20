@@ -20,10 +20,13 @@ export const SetupWizard = () => {
 
   switch (screen.kind) {
     case 'welcome':
-      return <WelcomeScreen onStart={() => setScreen({ kind: 'account' })} />
+      return (
+        <WelcomeScreen transitionKey="welcome" onStart={() => setScreen({ kind: 'account' })} />
+      )
     case 'account':
       return (
         <AccountStep
+          transitionKey="account"
           onBack={() => setScreen({ kind: 'welcome' })}
           onDone={(me) => {
             signedIn(queryClient, me)
@@ -37,6 +40,7 @@ export const SetupWizard = () => {
     case 'library':
       return (
         <LibraryStep
+          transitionKey="library"
           onDone={(library) =>
             setScreen({
               kind: 'ready',
@@ -49,6 +53,7 @@ export const SetupWizard = () => {
     case 'ready':
       return (
         <ReadyScreen
+          transitionKey="ready"
           name={screen.name}
           {...(screen.library === undefined ? {} : { library: screen.library })}
         />

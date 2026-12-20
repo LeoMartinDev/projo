@@ -7,8 +7,8 @@ import { profileNameSchema, usernameSchema } from '@projo/shared/api/auth'
 
 import { api, request } from '../../shared/api/client.ts'
 import { currentLocale } from '../../shared/i18n/index.ts'
-import { Field, RevealButton, ValidMark } from '../../shared/ui/controls.tsx'
-import { ArrowRightIcon } from '../../shared/ui/icons.tsx'
+import { RevealButton, ValidMark } from '../../shared/ui/controls.tsx'
+import { TitleField } from '../../shared/ui/TitleField.tsx'
 import { ErrorAlert } from '../../shared/ui/states.tsx'
 import { NewPasswordFields, usePasswordPair } from './NewPasswordFields.tsx'
 import { StepScreen } from './SetupLayout.tsx'
@@ -16,9 +16,11 @@ import { StepScreen } from './SetupLayout.tsx'
 export const AccountStep = ({
   onBack,
   onDone,
+  transitionKey,
 }: {
   onBack: () => void
   onDone: (me: MeResponse) => void
+  transitionKey?: string
 }) => {
   const { t } = useTranslation()
   const [name, setName] = useState('')
@@ -30,6 +32,7 @@ export const AccountStep = ({
   const nameValid = name.trim().length === 0 || profileNameSchema.safeParse(name).success
   const usernameValid = usernameSchema.safeParse(username).success
   const ready = nameValid && usernameValid && pair.ready
+  const usernameWrong = usernameLeft && username.length > 0 && !usernameValid
 
   const setup = useMutation({
     mutationFn: () => {
@@ -55,84 +58,81 @@ export const AccountStep = ({
   }
 
   return (
-    <StepScreen step="account" image="mountain-hut" title={t('setup.account.display')}>
+    <StepScreen
+      step="account"
+      image="mountain-hut"
+      title={t('setup.account.display')}
+      eyebrow={t('setup.account.title')}
+      {...(transitionKey === undefined ? {} : { transitionKey })}
+    >
       <form
-        className="panel onb__panel rise r2"
+        className="tc__fields"
         aria-labelledby="setup-account-title"
         onSubmit={submit}
         noValidate
       >
-        <h2 id="setup-account-title" className="onb__panel-title">
+        <h2 id="setup-account-title" className="visually-hidden">
           {t('setup.account.title')}
         </h2>
         {setup.isError ? <ErrorAlert error={setup.error} /> : undefined}
 
-        <div className="onb__fields">
-          <div className="onb__pair">
-            <Field id="setup-name" label={t('setup.account.name')} invalid={!nameValid}>
-              <input
-                id="setup-name"
-                className="field__input"
-                autoComplete="given-name"
-                maxLength={32}
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </Field>
-            <div className="form-row">
-              <Field
-                id="setup-username"
-                label={t('setup.account.username')}
-                invalid={usernameLeft && username.length > 0 && !usernameValid}
-                trail={usernameValid ? <ValidMark label={t('common.valid')} /> : undefined}
-              >
-                <input
-                  id="setup-username"
-                  className="field__input"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  value={username}
-                  aria-invalid={usernameLeft && username.length > 0 && !usernameValid}
-                  aria-describedby={
-                    usernameLeft && username.length > 0 && !usernameValid
-                      ? 'setup-username-rule'
-                      : undefined
-                  }
-                  onBlur={() => setUsernameLeft(true)}
-                  onChange={(event) => setUsername(event.target.value)}
-                />
-              </Field>
-            </div>
-          </div>
-          {usernameLeft && username.length > 0 && !usernameValid ? (
-            <span id="setup-username-rule" className="hint hint--error">
-              {t('setup.account.usernameRule')}
-            </span>
-          ) : undefined}
-
-          <NewPasswordFields
-            id="setup"
-            pair={pair}
-            shown={shown}
-            reveal={<RevealButton shown={shown} onToggle={() => setShown(!shown)} />}
-          />
+        <div className="tc__pair">
+          <TitleField id="setup-name" label={t('setup.account.name')} invalid={!nameValid}>
+            <input
+              id="setup-name"
+              className="field__input"
+              autoComplete="given-name"
+              maxLength={32}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </TitleField>
+          <TitleField
+            id="setup-username"
+            label={t('setup.account.username')}
+            invalid={usernameWrong}
+            trail={usernameValid ? <ValidMark label={t('common.valid')} /> : undefined}
+            hint={
+              usernameWrong ? (
+                <span id="setup-username-rule" className="tc__hint tc__hint--error">
+                  {t('setup.account.usernameRule')}
+                </span>
+              ) : undefined
+            }
+          >
+            <input
+              id="setup-username"
+              className="field__input"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={username}
+              aria-invalid={usernameWrong}
+              aria-describedby={usernameWrong ? 'setup-username-rule' : undefined}
+              onBlur={() => setUsernameLeft(true)}
+              onChange={(event) => setUsername(event.target.value)}
+            />
+          </TitleField>
         </div>
 
-        <div className="onb__actions">
-          <button type="button" className="button" onClick={onBack}>
-            {t('common.back')}
-          </button>
+        <NewPasswordFields
+          id="setup"
+          pair={pair}
+          shown={shown}
+          reveal={<RevealButton shown={shown} onToggle={() => setShown(!shown)} />}
+        />
+
+        <div className="tc__actions">
           <button
             type="submit"
-            className="button button--primary"
+            className="button button--primary button--large tc__submit"
             disabled={!ready || setup.isPending}
           >
             {setup.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
             {t('common.continue')}
-            <span className="button__arrow" aria-hidden="true">
-              <ArrowRightIcon size={17} />
-            </span>
+          </button>
+          <button type="button" className="tc__link" onClick={onBack}>
+            {t('common.back')}
           </button>
         </div>
       </form>

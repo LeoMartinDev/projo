@@ -7,48 +7,37 @@ import { profileNameSchema, usernameSchema } from '@projo/shared/api/auth'
 
 import { api, request } from '../../shared/api/client.ts'
 import { toApiFailure } from '../../shared/api/failure.ts'
-import { Backdrop } from '../../shared/backdrops/Backdrop.tsx'
 import { currentLocale } from '../../shared/i18n/index.ts'
 import { signedIn, signedOut } from '../../shared/session/session.ts'
-import { Field, RevealButton, ValidMark } from '../../shared/ui/controls.tsx'
-import { ArrowRightIcon, UserIcon } from '../../shared/ui/icons.tsx'
+import { RevealButton, ValidMark } from '../../shared/ui/controls.tsx'
+import { TitleCard } from '../../shared/ui/TitleCard.tsx'
+import { TitleCardScroll } from '../../shared/ui/TitleCardScroll.tsx'
+import { TitleField } from '../../shared/ui/TitleField.tsx'
 import { ErrorAlert, FullPageSpinner } from '../../shared/ui/states.tsx'
 import { NewPasswordFields, usePasswordPair } from '../setup/NewPasswordFields.tsx'
-import { Logo } from '../shell/Logo.tsx'
-import '../setup/setup.css'
-import './invite.css'
 
 const InvitationGone = ({ error }: { error: unknown }) => {
   const { t } = useTranslation()
   const code = toApiFailure(error).code
-  const title =
-    code === 'auth/invitation_expired'
-      ? t('invite.expired')
-      : code === 'auth/invitation_used'
-        ? t('invite.used')
-        : code === 'auth/invitation_invalid'
-          ? t('invite.invalid')
-          : t('common.errorTitle')
   return (
-    <main className="onb__main onb__main--center">
-      <h1 className="onb__hero onb__hero--center invite__gone rise r1">{title}</h1>
+    <>
       {code === 'auth/invitation_expired' ||
       code === 'auth/invitation_used' ||
       code === 'auth/invitation_invalid' ? (
-        <p className="invite__text rise r2">{t('invite.askAgain')}</p>
+        <p className="tc__lede">{t('invite.askAgain')}</p>
       ) : (
-        <div className="rise r2">
-          <ErrorAlert error={error} />
-        </div>
+        <ErrorAlert error={error} />
       )}
-      <Link to="/login" className="button button--glass button--large rise r3">
-        {t('login.submit')}
-      </Link>
-    </main>
+      <div className="tc__actions tc__actions--solo">
+        <Link to="/login" className="button button--primary button--large tc__submit">
+          {t('login.submit')}
+        </Link>
+      </div>
+    </>
   )
 }
 
-const InviteForm = ({ token, serverName }: { token: string; serverName?: string }) => {
+const InviteForm = ({ token }: { token: string }) => {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -89,116 +78,104 @@ const InviteForm = ({ token, serverName }: { token: string; serverName?: string 
   }
 
   return (
-    <main className="onb__main onb__main--split">
-      <h1 className="onb__display rise r1">
-        {serverName === undefined
-          ? t('invite.display')
-          : t('invite.displayServer', { name: serverName })}
-      </h1>
-      <form
-        className="panel onb__panel rise r2"
-        aria-labelledby="invite-title"
-        onSubmit={submit}
-        noValidate
-      >
-        <h2 id="invite-title" className="onb__panel-title">
-          {t('invite.title')}
-        </h2>
-        {accept.isError ? <ErrorAlert error={accept.error} /> : undefined}
-        <div className="onb__fields">
-          <Field
+    <form className="tc__fields" aria-labelledby="invite-title" onSubmit={submit} noValidate>
+      <h2 id="invite-title" className="visually-hidden">
+        {t('invite.title')}
+      </h2>
+      {accept.isError ? <ErrorAlert error={accept.error} /> : undefined}
+      <TitleCardScroll>
+        <TitleField
+          id="invite-name"
+          label={t('invite.name')}
+          trail={nameValid ? <ValidMark label={t('common.valid')} /> : undefined}
+        >
+          <input
             id="invite-name"
-            label={t('invite.name')}
-            icon={<UserIcon />}
-            trail={nameValid ? <ValidMark label={t('common.valid')} /> : undefined}
-          >
-            <input
-              id="invite-name"
-              className="field__input"
-              autoComplete="given-name"
-              maxLength={32}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </Field>
-          <div className="form-row">
-            <Field
-              id="invite-username"
-              label={t('setup.account.username')}
-              invalid={usernameWrong}
-              trail={usernameValid ? <ValidMark label={t('common.valid')} /> : undefined}
-            >
-              <input
-                id="invite-username"
-                className="field__input"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={username}
-                aria-invalid={usernameWrong}
-                aria-describedby={usernameWrong ? 'invite-username-rule' : undefined}
-                onBlur={() => setUsernameLeft(true)}
-                onChange={(event) => setUsername(event.target.value)}
-              />
-            </Field>
-            {usernameWrong ? (
-              <span id="invite-username-rule" className="hint hint--error">
+            className="field__input"
+            autoComplete="given-name"
+            maxLength={32}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </TitleField>
+        <TitleField
+          id="invite-username"
+          label={t('setup.account.username')}
+          invalid={usernameWrong}
+          trail={usernameValid ? <ValidMark label={t('common.valid')} /> : undefined}
+          hint={
+            usernameWrong ? (
+              <span id="invite-username-rule" className="tc__hint tc__hint--error">
                 {t('setup.account.usernameRule')}
               </span>
-            ) : undefined}
-          </div>
-          <NewPasswordFields
-            id="invite"
-            pair={pair}
-            shown={shown}
-            reveal={<RevealButton shown={shown} onToggle={() => setShown(!shown)} />}
+            ) : undefined
+          }
+        >
+          <input
+            id="invite-username"
+            className="field__input"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={username}
+            aria-invalid={usernameWrong}
+            aria-describedby={usernameWrong ? 'invite-username-rule' : undefined}
+            onBlur={() => setUsernameLeft(true)}
+            onChange={(event) => setUsername(event.target.value)}
           />
-        </div>
-        <div className="onb__actions invite__actions">
-          <button
-            type="submit"
-            className="button button--primary"
-            disabled={!ready || accept.isPending}
-          >
-            {accept.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
-            {t('invite.submit')}
-            <span className="button__arrow" aria-hidden="true">
-              <ArrowRightIcon size={17} />
-            </span>
-          </button>
-        </div>
-      </form>
-    </main>
+        </TitleField>
+        <NewPasswordFields
+          id="invite"
+          pair={pair}
+          shown={shown}
+          reveal={<RevealButton shown={shown} onToggle={() => setShown(!shown)} />}
+        />
+      </TitleCardScroll>
+      <div className="tc__actions">
+        <button
+          type="submit"
+          className="button button--primary button--large tc__submit"
+          disabled={!ready || accept.isPending}
+        >
+          {accept.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
+          {t('invite.submit')}
+        </button>
+      </div>
+    </form>
   )
 }
 
 export const InvitePage = ({ token }: { token: string }) => {
+  const { t } = useTranslation()
   const status = useQuery({
     queryKey: ['invitation', token],
     queryFn: () => request(() => api.invitations[':token'].$get({ param: { token } })),
     retry: false,
     staleTime: Number.POSITIVE_INFINITY,
   })
+
+  const code = status.isError ? toApiFailure(status.error).code : ''
+  const title = status.isError
+    ? code === 'auth/invitation_expired'
+      ? t('invite.expired')
+      : code === 'auth/invitation_used'
+        ? t('invite.used')
+        : code === 'auth/invitation_invalid'
+          ? t('invite.invalid')
+          : t('common.errorTitle')
+    : status.data?.serverName !== undefined
+      ? t('invite.displayServer', { name: status.data.serverName })
+      : t('invite.display')
+
   return (
-    <div className="onb">
-      <Backdrop image="snow-forest" shade="split" />
-      <header className="onb__header" data-window-top>
-        <span className="rise">
-          <Logo />
-        </span>
-      </header>
+    <TitleCard image="snow-forest" title={title} eyebrow={t('invite.title')} wide scrollable>
       {status.isPending ? (
-        <main className="onb__main onb__main--center">
-          <FullPageSpinner />
-        </main>
+        <FullPageSpinner />
       ) : status.isError ? (
         <InvitationGone error={status.error} />
       ) : (
-        <InviteForm
-          token={token}
-          {...(status.data.serverName === undefined ? {} : { serverName: status.data.serverName })}
-        />
+        <InviteForm token={token} />
       )}
-    </div>
+    </TitleCard>
   )
 }

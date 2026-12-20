@@ -1,6 +1,2 @@
-.pair__text {
-  max-width: 44ch;
-  color: var(--color-text-soft);
-  font-size: 17px;
-  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.7);
-}
+/* The pairing page is drawn with the shared title-card composition
+   (shared/ui/title-card.css); nothing is specific to it anymore. */

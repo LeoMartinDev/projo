@@ -1,16 +1,15 @@
 import type { FormEvent, ReactNode } from 'react'
 
 import { Field } from '../shared/ui/controls.tsx'
-import { Backdrop } from '../shared/backdrops/Backdrop.tsx'
-import { Logo } from '../features/shell/Logo.tsx'
+import { TitleCard } from '../shared/ui/TitleCard.tsx'
 import '../features/auth/auth.css'
 
 export { Field }
 
 /**
  * The desktop host's screens before the app (§28.3: server address, unreachable, server too old,
- * setup in the browser), drawn like the sign-in page that follows them: the `desert-road` backdrop, the
- * logo, one panel. A form when `onSubmit` is given.
+ * setup in the browser), drawn in the shared title-card composition like the sign-in page that
+ * follows them: the `desert-road` backdrop, the logo, one column. A form when `onSubmit` is given.
  */
 export const EntryFrame = ({
   title,
@@ -21,27 +20,15 @@ export const EntryFrame = ({
   onSubmit?: (event: FormEvent<HTMLFormElement>) => void
   children: ReactNode
 }) => {
-  const content = (
-    <>
-      <h1 className="auth__title">{title}</h1>
-      {children}
-    </>
-  )
   return (
-    <div className="auth">
-      <Backdrop image="desert-road" shade="split" />
-      <header className="auth__header rise" data-window-top>
-        <Logo />
-      </header>
-      <main className="auth__main">
-        {onSubmit === undefined ? (
-          <section className="panel auth__panel rise r2">{content}</section>
-        ) : (
-          <form className="panel auth__panel rise r2" onSubmit={onSubmit} noValidate>
-            {content}
-          </form>
-        )}
-      </main>
-    </div>
+    <TitleCard image="desert-road" title={title} wide scrollable>
+      {onSubmit === undefined ? (
+        <div className="tc__fields">{children}</div>
+      ) : (
+        <form className="tc__fields" onSubmit={onSubmit} noValidate>
+          {children}
+        </form>
+      )}
+    </TitleCard>
   )
 }

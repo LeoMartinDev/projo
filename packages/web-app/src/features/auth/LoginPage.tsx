@@ -6,7 +6,6 @@ import { useTranslation } from 'react-i18next'
 import type { MeResponse } from '@projo/shared/api/auth'
 
 import { api, request } from '../../shared/api/client.ts'
-import { Backdrop } from '../../shared/backdrops/Backdrop.tsx'
 import { demoModeQuery } from '../../shared/demo/DemoBanner.tsx'
 import { safeRedirect } from '../../shared/session/safe-redirect.ts'
 import {
@@ -15,13 +14,12 @@ import {
   signedIn,
   signInOptions,
 } from '../../shared/session/session.ts'
-import { Field, RevealButton } from '../../shared/ui/controls.tsx'
-import { LockIcon, ShieldIcon, UserIcon } from '../../shared/ui/icons.tsx'
+import { RevealButton } from '../../shared/ui/controls.tsx'
+import { TitleCard } from '../../shared/ui/TitleCard.tsx'
+import { TitleField } from '../../shared/ui/TitleField.tsx'
 import { ErrorAlert } from '../../shared/ui/states.tsx'
-import { Logo } from '../shell/Logo.tsx'
 import { type HostSession, useHost } from '../../host.ts'
 import { normalizePairingCode } from './pairing-code.ts'
-import './auth.css'
 
 type TokenSession = Extract<HostSession, { kind: 'token' }>
 
@@ -46,11 +44,11 @@ const DemoButton = ({ redirectTo }: { redirectTo: string | undefined }) => {
     onSuccess: onSignedIn,
   })
   return (
-    <div className="auth__demo">
+    <div className="tc__demo">
       {enter.isError ? <ErrorAlert error={enter.error} /> : undefined}
       <button
         type="button"
-        className="button button--primary button--large auth__submit"
+        className="button button--primary button--large tc__submit"
         disabled={enter.isPending}
         onClick={() => enter.mutate()}
       >
@@ -93,10 +91,9 @@ const PasswordForm = ({
   }
 
   return (
-    <form className="panel auth__panel rise r2" onSubmit={submit} noValidate>
-      <h1 className="auth__title">{t('login.title')}</h1>
+    <form className="tc__fields" onSubmit={submit} noValidate>
       {login.isError ? <ErrorAlert error={login.error} /> : undefined}
-      <Field id="login-username" label={t('login.username')} icon={<UserIcon />}>
+      <TitleField id="login-username" label={t('login.username')}>
         <input
           id="login-username"
           className="field__input"
@@ -108,11 +105,10 @@ const PasswordForm = ({
           value={username}
           onChange={(event) => setUsername(event.target.value)}
         />
-      </Field>
-      <Field
+      </TitleField>
+      <TitleField
         id="login-password"
         label={t('login.password')}
-        icon={<LockIcon />}
         trail={<RevealButton shown={shown} onToggle={() => setShown(!shown)} />}
       >
         <input
@@ -125,20 +121,22 @@ const PasswordForm = ({
           value={password}
           onChange={(event) => setPassword(event.target.value)}
         />
-      </Field>
-      <button
-        type="submit"
-        className="button button--primary button--large auth__submit"
-        disabled={login.isPending || username.length === 0 || password.length === 0}
-      >
-        {login.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
-        {t('login.submit')}
-      </button>
-      {onUseCode === undefined ? undefined : (
-        <button type="button" className="button button--large" onClick={onUseCode}>
-          {t('login.useCode')}
+      </TitleField>
+      <div className="tc__actions">
+        <button
+          type="submit"
+          className="button button--primary button--large tc__submit"
+          disabled={login.isPending || username.length === 0 || password.length === 0}
+        >
+          {login.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
+          {t('login.submit')}
         </button>
-      )}
+        {onUseCode === undefined ? undefined : (
+          <button type="button" className="tc__link" onClick={onUseCode}>
+            {t('login.useCode')}
+          </button>
+        )}
+      </div>
     </form>
   )
 }
@@ -169,10 +167,9 @@ const CodeForm = ({
   }
 
   return (
-    <form className="panel auth__panel rise r2" onSubmit={submit} noValidate>
-      <h1 className="auth__title">{t('login.codeTitle')}</h1>
+    <form className="tc__fields" onSubmit={submit} noValidate>
       {claim.isError ? <ErrorAlert error={claim.error} /> : undefined}
-      <Field id="login-code" label={t('login.code')} icon={<ShieldIcon />}>
+      <TitleField id="login-code" label={t('login.code')}>
         <input
           id="login-code"
           className="field__input"
@@ -184,23 +181,26 @@ const CodeForm = ({
           value={code}
           onChange={(event) => setCode(event.target.value)}
         />
-      </Field>
-      <button
-        type="submit"
-        className="button button--primary button--large auth__submit"
-        disabled={claim.isPending || normalized === ''}
-      >
-        {claim.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
-        {t('login.codeSubmit')}
-      </button>
-      <button type="button" className="button button--large" onClick={onUseCredentials}>
-        {t('login.useCredentials')}
-      </button>
+      </TitleField>
+      <div className="tc__actions">
+        <button
+          type="submit"
+          className="button button--primary button--large tc__submit"
+          disabled={claim.isPending || normalized === ''}
+        >
+          {claim.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
+          {t('login.codeSubmit')}
+        </button>
+        <button type="button" className="tc__link" onClick={onUseCredentials}>
+          {t('login.useCredentials')}
+        </button>
+      </div>
     </form>
   )
 }
 
 export const LoginPage = ({ redirectTo }: { redirectTo?: string }) => {
+  const { t } = useTranslation()
   const { session } = useHost()
   const [withCode, setWithCode] = useState(false)
   // The one click is for the browser: a token host (the desktop app) signs in with credentials.
@@ -208,29 +208,21 @@ export const LoginPage = ({ redirectTo }: { redirectTo?: string }) => {
   const demoOffered = session.kind === 'cookie' && demo.data === true
 
   return (
-    <div className="auth">
-      <Backdrop image="night-road" shade="split" />
-      <header className="auth__header rise" data-window-top>
-        <Logo />
-      </header>
-      <main className="auth__main">
-        <div className="auth__column">
-          {demoOffered ? <DemoButton redirectTo={redirectTo} /> : undefined}
-          {session.kind === 'token' && withCode ? (
-            <CodeForm
-              session={session}
-              redirectTo={redirectTo}
-              onUseCredentials={() => setWithCode(false)}
-            />
-          ) : (
-            <PasswordForm
-              session={session}
-              redirectTo={redirectTo}
-              onUseCode={session.kind === 'token' ? () => setWithCode(true) : undefined}
-            />
-          )}
-        </div>
-      </main>
-    </div>
+    <TitleCard image="night-road" title={withCode ? t('login.codeTitle') : t('login.title')}>
+      {demoOffered ? <DemoButton redirectTo={redirectTo} /> : undefined}
+      {session.kind === 'token' && withCode ? (
+        <CodeForm
+          session={session}
+          redirectTo={redirectTo}
+          onUseCredentials={() => setWithCode(false)}
+        />
+      ) : (
+        <PasswordForm
+          session={session}
+          redirectTo={redirectTo}
+          onUseCode={session.kind === 'token' ? () => setWithCode(true) : undefined}
+        />
+      )}
+    </TitleCard>
   )
 }

@@ -3,9 +3,8 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useEffectEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { BackdropCredits } from '../../shared/backdrops/BackdropCredits.tsx'
-import type { BackdropImage } from '../../shared/backdrops/Backdrop.tsx'
-import { ArrowRightIcon, CheckIcon } from '../../shared/ui/icons.tsx'
+import { TitleCard } from '../../shared/ui/TitleCard.tsx'
+import { CheckIcon } from '../../shared/ui/icons.tsx'
 import {
   AnalysisCount,
   AnalysisDetail,
@@ -16,41 +15,8 @@ import {
 } from '../admin/library-status.tsx'
 import { useLiveScans } from '../admin/live-scans.ts'
 import { libraryQuery } from '../admin/queries.ts'
-import { Logo } from '../shell/Logo.tsx'
 import type { CreatedLibrary } from './LibraryStep.tsx'
-import '../../shared/backdrops/backdrops.css'
 import './setup.css'
-
-const wallImages: readonly BackdropImage[] = [
-  'night-road',
-  'desert-road',
-  'butte',
-  'mountain-hut',
-  'storm-coast',
-  'snow-forest',
-  'neon-street',
-]
-
-const wallColumns = Array.from({ length: 7 }, (_, column) => {
-  const tiles = [0, 1, 2, 3].map(
-    (row) => wallImages[(column * 5 + row * 3) % wallImages.length] ?? 'night-road',
-  )
-  return [...tiles, ...tiles]
-})
-
-const Wall = () => (
-  <div className="wall" aria-hidden="true">
-    <div className="wall__grid">
-      {wallColumns.map((tiles, column) => (
-        <div key={column} className="wall__column">
-          {tiles.map((image, row) => (
-            <div key={row} className={`wall__tile backdrop__image--${image}`} />
-          ))}
-        </div>
-      ))}
-    </div>
-  </div>
-)
 
 const FirstScan = ({ library }: { library: CreatedLibrary }) => {
   const { t } = useTranslation()
@@ -66,62 +32,60 @@ const FirstScan = ({ library }: { library: CreatedLibrary }) => {
   const state = libraryState(details.data, scans.get(library.id))
   if (state.kind !== 'analyzing' && state.kind !== 'ok')
     return (
-      <section className="panel ready__panel rise r4" aria-label={t('setup.ready.scan')}>
+      <section className="tc__scan" aria-label={t('setup.ready.scan')}>
         <LibraryStatus state={state} />
       </section>
     )
 
   const label = t('setup.ready.scan')
   return (
-    <section className="panel ready__panel rise r4" aria-label={label}>
-      <div className="ready__task-head">
-        <span className="ready__task">
+    <section className="tc__scan" aria-label={label}>
+      <div className="tc__scan-head">
+        <span className="tc__scan-task">
           {state.kind === 'ok' ? <CheckIcon size={16} stroke={2.4} /> : undefined}
           {label}
         </span>
-        <span className="ready__status" role="status">
+        <span className="tc__scan-status" role="status">
           {state.kind === 'ok' ? t('setup.ready.done') : <AnalysisCount state={state} />}
         </span>
       </div>
       {state.kind === 'ok' ? (
-        <span className="lib-status__progress ready__meter">
+        <span className="lib-status__progress tc__scan-meter">
           <progress className="bar" value={100} max={100} aria-label={label} />
         </span>
       ) : (
-        <AnalysisMeter state={state} label={label} withCount={false} className="ready__meter" />
+        <AnalysisMeter state={state} label={label} withCount={false} className="tc__scan-meter" />
       )}
       <AnalysisDetail state={state} />
     </section>
   )
 }
 
-export const ReadyScreen = ({ name, library }: { name: string; library?: CreatedLibrary }) => {
+export const ReadyScreen = ({
+  name,
+  library,
+  transitionKey,
+}: {
+  name: string
+  library?: CreatedLibrary
+  transitionKey?: string
+}) => {
   const { t } = useTranslation()
   return (
-    <div className="onb onb--ready">
-      <Wall />
-      <BackdropCredits images={wallImages} align="end" />
-      <header className="onb__header" data-window-top>
-        <Logo />
-      </header>
-      <main className="onb__main onb__main--center">
-        <span className="ready__mark" aria-hidden="true">
-          <CheckIcon size={32} stroke={2.6} />
-        </span>
-        <h1 className="onb__hero onb__hero--center rise r2">{t('setup.ready.title', { name })}</h1>
-        {library === undefined ? undefined : <FirstScan library={library} />}
-        <div className="ready__actions rise r5">
-          <Link to="/" className="button button--primary button--large">
-            {t('setup.ready.open')}
-            <span className="button__arrow" aria-hidden="true">
-              <ArrowRightIcon />
-            </span>
-          </Link>
-          <Link to="/admin/libraries" className="button button--glass button--large">
-            {t('setup.ready.admin')}
-          </Link>
-        </div>
-      </main>
-    </div>
+    <TitleCard
+      image="neon-street"
+      title={t('setup.ready.title', { name })}
+      {...(transitionKey === undefined ? {} : { transitionKey })}
+    >
+      {library === undefined ? undefined : <FirstScan library={library} />}
+      <div className="tc__actions">
+        <Link to="/" className="button button--primary button--large tc__submit">
+          {t('setup.ready.open')}
+        </Link>
+        <Link to="/admin/libraries" className="tc__link">
+          {t('setup.ready.admin')}
+        </Link>
+      </div>
+    </TitleCard>
   )
 }
