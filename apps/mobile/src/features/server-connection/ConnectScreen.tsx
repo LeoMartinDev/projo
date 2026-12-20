@@ -17,7 +17,7 @@ export const ConnectScreen = () => {
   const submit = () => connect(input)
 
   return (
-    <EntryScreen image="dunes" title={t('mobile.connect.title')}>
+    <EntryScreen image="desert-road" title={t('mobile.connect.title')}>
       <TextField
         autoCapitalize="none"
         autoComplete="url"

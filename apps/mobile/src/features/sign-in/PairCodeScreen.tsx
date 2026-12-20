@@ -33,7 +33,7 @@ export const PairCodeScreen = () => {
   }
 
   return (
-    <EntryScreen image="forest" pushed title={t('mobile.pair.title')}>
+    <EntryScreen image="snow-forest" pushed title={t('mobile.pair.title')}>
       <TextField
         autoCapitalize="characters"
         autoComplete="one-time-code"

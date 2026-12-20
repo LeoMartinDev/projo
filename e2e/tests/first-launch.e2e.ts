@@ -19,8 +19,14 @@ test('first launch: wizard, library from the folder explorer, TMDB key, titles w
   await test.step('setup wizard: welcome, then the admin account', async () => {
     await page.goto('/')
     await expect(page).toHaveURL(/\/setup$/)
+    await expect(
+      page.getByRole('link', { name: `${fr.common.photo} Christian David · CC BY-SA 4.0` }),
+    ).toBeVisible()
     await page.getByRole('button', { name: fr.setup.welcome.start }).click()
     await expect(page.getByRole('heading', { name: fr.setup.account.title })).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: `${fr.common.photo} Lluis tgn · CC BY-SA 4.0` }),
+    ).toBeVisible()
     const next = page.getByRole('button', { name: fr.common.continue })
     await expect(next).toBeDisabled()
     await page.getByLabel(fr.setup.account.username).fill(admin.username)
@@ -28,6 +34,9 @@ test('first launch: wizard, library from the folder explorer, TMDB key, titles w
     await page.getByLabel(fr.setup.account.confirmation).fill(admin.password)
     await next.click()
     await expect(page.getByRole('heading', { name: fr.setup.library.title })).toBeVisible()
+    await expect(
+      page.getByRole('link', { name: `${fr.common.photo} Jacek Rużyczka · CC BY-SA 3.0` }),
+    ).toBeVisible()
   })
 
   await test.step('library: walk the folder explorer down to the fixtures', async () => {
@@ -65,6 +74,19 @@ test('first launch: wizard, library from the folder explorer, TMDB key, titles w
       page.getByRole('heading', { name: tr(fr.setup.ready.title, { name: admin.username }) }),
     ).toBeVisible()
     await expect(page.getByRole('region', { name: fr.setup.ready.scan })).toBeVisible()
+    const credits = page.locator('.backdrop__credits')
+    await expect(credits).toContainText(fr.common.photos)
+    await expect(credits.getByRole('link')).toHaveCount(7)
+    for (const image of [
+      'night-road',
+      'desert-road',
+      'butte',
+      'mountain-hut',
+      'storm-coast',
+      'snow-forest',
+      'neon-street',
+    ])
+      await expect(page.locator(`.wall__tile.backdrop__image--${image}`).first()).toBeVisible()
     await page.getByRole('link', { name: fr.setup.ready.admin }).click()
   })
 
@@ -166,6 +188,11 @@ test('login and logout, wrong password shows a translated message', async ({ pag
   await page.goto('/movies')
   await expect(page).toHaveURL(/\/login/)
   await expect(page.getByRole('heading', { name: fr.login.title })).toBeVisible()
+  const credit = page.getByRole('link', {
+    name: `${fr.common.photo} Joshua Tree National Park (NPS) · Public domain`,
+  })
+  await expect(credit).toBeVisible()
+  await expect(credit).toHaveAttribute('tabindex', '-1')
 
   await page.getByLabel(fr.login.username).fill(admin.username)
   await page.getByLabel(fr.login.password, { exact: true }).fill('not-the-password')
@@ -200,6 +227,9 @@ test('invitation: a new member chooses a password and lands on the home (§4 jou
   const invited = await guest.newPage()
   await invited.goto(`/invite/${token}`)
   await expect(invited.getByRole('heading', { name: fr.invite.title })).toBeVisible()
+  await expect(
+    invited.getByRole('link', { name: `${fr.common.photo} Egor Plenkin · CC BY 4.0` }),
+  ).toBeVisible()
   const submit = invited.getByRole('button', { name: fr.invite.submit })
   await expect(submit).toBeDisabled()
   await invited.getByLabel(fr.invite.name).fill('Camille')
@@ -221,4 +251,18 @@ test('invitation: a new member chooses a password and lands on the home (§4 jou
   await invited.goto(`/invite/${token}`)
   await expect(invited.getByRole('heading', { name: fr.invite.used })).toBeVisible()
   await guest.close()
+})
+
+test('pair: the backdrop credit links to its source without entering the TV focus order', async ({
+  page,
+}) => {
+  await page.goto('/pair')
+  await expect(page.getByRole('heading', { name: fr.pair.title })).toBeVisible()
+  const credit = page.getByRole('link', { name: `${fr.common.photo} Egor Plenkin · CC BY 4.0` })
+  await expect(credit).toBeVisible()
+  await expect(credit).toHaveAttribute(
+    'href',
+    'https://commons.wikimedia.org/wiki/File:Snow-covered_forest_(55090538517).jpg',
+  )
+  await expect(credit).toHaveAttribute('tabindex', '-1')
 })

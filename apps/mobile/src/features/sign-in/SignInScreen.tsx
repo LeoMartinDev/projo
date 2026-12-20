@@ -26,7 +26,7 @@ export const SignInScreen = () => {
   }
 
   return (
-    <EntryScreen image="ocean" title={t('login.title')}>
+    <EntryScreen image="night-road" title={t('login.title')}>
       <TextField
         autoCapitalize="none"
         autoComplete="username"

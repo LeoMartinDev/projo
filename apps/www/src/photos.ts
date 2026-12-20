@@ -16,9 +16,9 @@ const ladder = [640, 960, 1280, 1600] as const
 
 /** Photos shown by the pages, keyed by the name the templates use ({{ photo.<name>.srcset }}). */
 export const photos = {
-  mountains: { source: backdrop('mountains'), widths: ladder, quality: 78 },
-  lighthouse: { source: backdrop('lighthouse'), widths: ladder, quality: 78 },
-  city: { source: backdrop('city'), widths: ladder, quality: 78 },
+  mountains: { source: backdrop('mountain-hut'), widths: ladder, quality: 78 },
+  lighthouse: { source: backdrop('storm-coast'), widths: ladder, quality: 78 },
+  city: { source: backdrop('neon-street'), widths: ladder, quality: 78 },
   darkFantasy: {
     source: websiteAsset('dark-fantasy-landscape-v1'),
     widths: [640, 960, 1280],
@@ -39,16 +39,16 @@ export const wallPhotos = {
   nord: thumbnail('nord'),
   lanternesAtelier: thumbnail('lanternes-atelier'),
   marees: thumbnail('marees'),
-  dunes: backdrop('dunes'),
+  dunes: backdrop('butte'),
   minuit: thumbnail('minuit'),
   lanternes: thumbnail('lanternes'),
   orbite: thumbnail('orbite'),
-  ocean: backdrop('ocean'),
+  ocean: backdrop('night-road'),
   ferry: thumbnail('ferry'),
   lanternesPont: thumbnail('lanternes-pont'),
   tilleuls: thumbnail('tilleuls'),
-  mountains: backdrop('mountains'),
-  city: backdrop('city'),
+  mountains: backdrop('mountain-hut'),
+  city: backdrop('neon-street'),
 } as const
 export const wallTile = { width: 640, quality: 68 } as const
 

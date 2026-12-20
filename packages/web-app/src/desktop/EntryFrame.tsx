@@ -9,7 +9,7 @@ export { Field }
 
 /**
  * The desktop host's screens before the app (§28.3: server address, unreachable, server too old,
- * setup in the browser), drawn like the sign-in page that follows them: the `ocean` backdrop, the
+ * setup in the browser), drawn like the sign-in page that follows them: the `desert-road` backdrop, the
  * logo, one panel. A form when `onSubmit` is given.
  */
 export const EntryFrame = ({
@@ -29,7 +29,7 @@ export const EntryFrame = ({
   )
   return (
     <div className="auth">
-      <Backdrop image="ocean" shade="split" />
+      <Backdrop image="desert-road" shade="split" />
       <header className="auth__header rise" data-window-top>
         <Logo />
       </header>

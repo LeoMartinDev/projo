@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native'
 
-import city from '@projo/design/backdrops/city.webp'
-import dunes from '@projo/design/backdrops/dunes.webp'
-import forest from '@projo/design/backdrops/forest.webp'
-import ocean from '@projo/design/backdrops/ocean.webp'
+import desertRoad from '@projo/design/backdrops/desert-road.webp'
+import neonStreet from '@projo/design/backdrops/neon-street.webp'
+import nightRoad from '@projo/design/backdrops/night-road.webp'
+import snowForest from '@projo/design/backdrops/snow-forest.webp'
 
 const images = {
-  ocean: { source: ocean, origin: '70% 30%' },
-  forest: { source: forest, origin: '75% 22%' },
-  dunes: { source: dunes, origin: '62% 56%' },
-  city: { source: city, origin: '50% 50%' },
+  'night-road': { source: nightRoad, origin: '70% 30%' },
+  'desert-road': { source: desertRoad, origin: '62% 56%' },
+  'snow-forest': { source: snowForest, origin: '75% 22%' },
+  'neon-street': { source: neonStreet, origin: '50% 50%' },
 } as const
 
 export type BackdropImage = keyof typeof images

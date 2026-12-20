@@ -9,7 +9,7 @@ export const PairPage = () => {
   const { t } = useTranslation()
   return (
     <div className="onb">
-      <Backdrop image="forest" shade="split" />
+      <Backdrop image="snow-forest" shade="split" />
       <header className="onb__header" data-window-top>
         <span className="rise">
           <Logo />

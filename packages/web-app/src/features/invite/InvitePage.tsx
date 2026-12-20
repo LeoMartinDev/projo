@@ -181,7 +181,7 @@ export const InvitePage = ({ token }: { token: string }) => {
   })
   return (
     <div className="onb">
-      <Backdrop image="forest" shade="split" />
+      <Backdrop image="snow-forest" shade="split" />
       <header className="onb__header" data-window-top>
         <span className="rise">
           <Logo />
