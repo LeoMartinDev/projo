@@ -7,27 +7,25 @@ import type { ItemSummaryDto } from '@projo/shared/api/catalog'
 
 import { formatDuration } from '../../../shared/format/format.ts'
 import { currentLocale } from '../../../shared/i18n/index.ts'
-import { Artwork } from '../../../shared/ui/Artwork.tsx'
-import { CloseIcon } from '../../../shared/ui/icons.tsx'
 import { childrenQuery } from '../../catalog/queries.ts'
-import { durationMsOf, progressRatioOf, toneOf } from '../../media/media.ts'
+import { durationMsOf } from '../../media/media.ts'
+import { CheckIcon, CloseIcon } from './player-icons.tsx'
 import { episodeCards, episodeNumberLabel, holds, sortedSeasons } from './next-episode.ts'
-import '../../media/media.css'
 
+// The list keeps its height while the season's episodes load (§19): the same
+// number of placeholder rows, scrolled inside the menu.
 const skeletonRows = [0, 1, 2, 3, 4]
 
 export const EpisodesPanel = ({
   seriesId,
   seasonId,
   currentId,
-  fallbackArt,
   onPlay,
   onClose,
 }: {
   seriesId: string
   seasonId: string | undefined
   currentId: string
-  fallbackArt: string | undefined
   onPlay: (episode: ItemSummaryDto) => void
   onClose: () => void
 }) => {
@@ -51,16 +49,16 @@ export const EpisodesPanel = ({
         : t('item.season', { number: item.seasonNumber })
 
   return (
-    <div className="episodes-panel__body">
-      <div className="episodes-panel__head">
+    <div className="p-menu">
+      <header className="p-menu-head p-menu-head--tabs">
         {seasonItems.length > 1 ? (
-          <div className="episodes-panel__seasons" role="tablist" aria-label={t('item.seasons')}>
+          <div className="p-menu-tabs" role="tablist" aria-label={t('item.seasons')}>
             {seasonItems.map((season) => (
               <button
                 key={season.id}
                 type="button"
                 role="tab"
-                className="player-menu__tab"
+                className="p-menu-tabs__item"
                 aria-selected={season.id === shownSeasonId}
                 onClick={() => setChosenSeasonId(season.id)}
               >
@@ -69,36 +67,28 @@ export const EpisodesPanel = ({
             ))}
           </div>
         ) : (
-          <h2 className="episodes-panel__title">
+          <h2 className="p-menu-head__title">
             {seasonItems[0] === undefined ? t('item.episodes') : seasonLabel(seasonItems[0])}
           </h2>
         )}
         <button
           type="button"
-          className="player__control player__control--small"
+          className="p-menu-head__close"
           aria-label={t('common.close')}
           onClick={onClose}
         >
-          <CloseIcon size={18} />
+          <CloseIcon size={16} />
         </button>
-      </div>
-      <ol className="episodes-panel__list">
+      </header>
+      <ol className="p-menu-list" data-arrow-list data-initial-focus>
         {episodes.isPending
           ? skeletonRows.map((row) => (
-              <li
-                key={row}
-                className="episodes-panel__row episodes-panel__row--skeleton"
-                aria-hidden="true"
-              >
-                <span className="episodes-panel__still skeleton" />
-                <span className="episodes-panel__text">
-                  <span className="skeleton episodes-panel__line" />
-                  <span className="skeleton episodes-panel__line episodes-panel__line--short" />
-                </span>
+              <li key={row} className="p-menu-row p-menu-row--skeleton" aria-hidden="true">
+                <span className="skeleton p-menu-row__line" />
+                <span className="skeleton p-menu-row__line p-menu-row__line--short" />
               </li>
             ))
           : episodeCards(episodeItems).map((episode) => {
-              const ratio = progressRatioOf(episode)
               const durationMs = durationMsOf(episode)
               const current = playing !== undefined && holds(episode, playing)
               const number = listedNumber(episode, episodeNumberLabel(episode))
@@ -106,37 +96,32 @@ export const EpisodesPanel = ({
                 <li key={episode.id}>
                   <button
                     type="button"
-                    className="episodes-panel__row"
+                    className="p-menu-row"
                     aria-current={current ? 'true' : undefined}
                     onClick={() => (current ? onClose() : onPlay(episode))}
                   >
-                    <span className={`episodes-panel__still tone-${toneOf(episode.id)}`}>
-                      <Artwork src={episode.images.still ?? fallbackArt} className="cover-img" />
-                      {ratio === undefined ? undefined : (
-                        <progress
-                          className="episodes-panel__bar"
-                          value={ratio}
-                          max={1}
-                          aria-hidden="true"
-                        />
-                      )}
-                    </span>
-                    <span className="episodes-panel__text">
-                      <span className="episodes-panel__name">
-                        {number === undefined ? '' : `${number}. `}
+                    <span className="p-menu-row__main">
+                      <span className="p-menu-row__label">
+                        {number === undefined ? '' : `${number} · `}
                         {itemTitle(t, episode)}
                       </span>
-                      {durationMs === undefined ? undefined : (
-                        <span className="episodes-panel__duration">
-                          {formatDuration(durationMs, locale)}
-                        </span>
-                      )}
+                    </span>
+                    {durationMs === undefined ? undefined : (
+                      <span className="p-menu-row__value">
+                        {formatDuration(durationMs, locale)}
+                      </span>
+                    )}
+                    <span className="p-menu-row__check" aria-hidden="true">
+                      {current ? <CheckIcon size={18} /> : undefined}
                     </span>
                   </button>
                 </li>
               )
             })}
       </ol>
+      {!episodes.isPending && episodeItems.length === 0 ? (
+        <p className="p-menu-empty">{t('item.noEpisodes')}</p>
+      ) : undefined}
     </div>
   )
 }

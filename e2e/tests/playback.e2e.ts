@@ -190,14 +190,12 @@ test('quality: 480p from the menu transcodes at the same position, the old sessi
   expect(first.availableQualities).toEqual(['original', '480p'])
   await expectPlayingPast(video, 5)
 
+  // The settings row shows the current quality; its sub-menu lists the others.
   const menu = await openQualityMenu(page)
   const ended = page.waitForResponse(isSessionEnd(first.id))
   const next = nextSession(page)
   const before = await currentTime(video)
-  await menu
-    .getByRole('radiogroup', { name: fr.player.menu.quality, exact: true })
-    .getByRole('radio', { name: '480p' })
-    .click()
+  await menu.getByRole('radio', { name: /^480p/ }).click()
   const second = await next
 
   expect(second.mode).toBe('hls_transcode')
