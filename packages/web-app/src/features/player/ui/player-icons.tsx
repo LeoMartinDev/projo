@@ -124,8 +124,8 @@ export const SettingsIcon = ({ size = 20 }: IconProps) => (
 
 export const ChaptersIcon = ({ size = 20 }: IconProps) => (
   <MenuIcon size={size}>
-    <path d="M9 6.5h11M9 12h11M9 17.5h11" />
-    <path d="M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" strokeWidth={2.4} />
+    <path d="M3 12h18" />
+    <path d="M7 7v10M12 4v16M17 7v10" />
   </MenuIcon>
 )
 

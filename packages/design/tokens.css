@@ -42,7 +42,7 @@
    *   --material-menu-opaque is its stand-in where blur cannot run (an engine
    *   drawing under the page: the blur has nothing to see).
    */
-  --material-menu: rgba(22, 22, 26, 0.62);
+  --material-menu: rgba(22, 22, 26, 0.7);
   --material-menu-opaque: rgba(22, 22, 26, 0.92);
   --color-hairline: rgba(255, 255, 255, 0.1);
 
