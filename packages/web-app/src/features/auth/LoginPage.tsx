@@ -209,7 +209,7 @@ export const LoginPage = ({ redirectTo }: { redirectTo?: string }) => {
 
   return (
     <div className="auth">
-      <Backdrop image="ocean" shade="split" />
+      <Backdrop image="night-road" shade="split" />
       <header className="auth__header rise" data-window-top>
         <Logo />
       </header>

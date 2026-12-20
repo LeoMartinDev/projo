@@ -58,7 +58,7 @@ export const LibraryStep = ({ onDone }: { onDone: (library?: CreatedLibrary) => 
     setFolders(folders.map((folder) => (folder.path === path ? { ...folder, checked } : folder)))
 
   return (
-    <StepScreen step="library" image="lighthouse" title={t('setup.library.display')}>
+    <StepScreen step="library" image="storm-coast" title={t('setup.library.display')}>
       <form
         className="panel onb__panel onb__panel--wide rise r2"
         aria-labelledby="setup-library-title"

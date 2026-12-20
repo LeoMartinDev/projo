@@ -36,7 +36,7 @@ export const ScanScreen = () => {
   const blocked = permission?.granted === false && !permission.canAskAgain
 
   return (
-    <EntryScreen image="forest" pushed title={t('mobile.scan.title')}>
+    <EntryScreen image="snow-forest" pushed title={t('mobile.scan.title')}>
       <View style={styles.frame}>
         {granted ? (
           <CameraView

@@ -14,23 +14,26 @@
   background-size: cover;
 }
 
-.backdrop__image--dunes {
-  background-image: url('@projo/design/backdrops/dunes.webp');
+.backdrop__image--night-road {
+  background-image: url('@projo/design/backdrops/night-road.webp');
 }
-.backdrop__image--mountains {
-  background-image: url('@projo/design/backdrops/mountains.webp');
+.backdrop__image--desert-road {
+  background-image: url('@projo/design/backdrops/desert-road.webp');
 }
-.backdrop__image--ocean {
-  background-image: url('@projo/design/backdrops/ocean.webp');
+.backdrop__image--butte {
+  background-image: url('@projo/design/backdrops/butte.webp');
 }
-.backdrop__image--city {
-  background-image: url('@projo/design/backdrops/city.webp');
+.backdrop__image--mountain-hut {
+  background-image: url('@projo/design/backdrops/mountain-hut.webp');
 }
-.backdrop__image--forest {
-  background-image: url('@projo/design/backdrops/forest.webp');
+.backdrop__image--storm-coast {
+  background-image: url('@projo/design/backdrops/storm-coast.webp');
 }
-.backdrop__image--lighthouse {
-  background-image: url('@projo/design/backdrops/lighthouse.webp');
+.backdrop__image--snow-forest {
+  background-image: url('@projo/design/backdrops/snow-forest.webp');
+}
+.backdrop__image--neon-street {
+  background-image: url('@projo/design/backdrops/neon-street.webp');
 }
 
 .backdrop::before,
@@ -65,6 +68,52 @@
 
 .backdrop--split::after {
   background: linear-gradient(0deg, rgba(10, 10, 11, 0.72) 0%, rgba(10, 10, 11, 0) 45%);
+}
+
+.backdrop__credits {
+  position: absolute;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - var(--gutter) - var(--gutter));
+  color: var(--color-text-secondary);
+  font-size: 11px;
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.backdrop__credits--start {
+  left: var(--gutter);
+}
+
+.backdrop__credits--end {
+  right: var(--gutter);
+  text-align: right;
+}
+
+.backdrop__credit-link {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.backdrop__credit-link:hover {
+  color: var(--color-text-soft);
+  text-decoration: underline;
+}
+
+.backdrop__credits--multiple {
+  line-height: 1.5;
+}
+
+.backdrop__credits--multiple .backdrop__credit-link {
+  display: inline;
+  overflow: visible;
+  text-overflow: clip;
 }
 
 @media not (--wide) {

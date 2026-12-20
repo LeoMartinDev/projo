@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useEffect, useEffectEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { BackdropCredits } from '../../shared/backdrops/BackdropCredits.tsx'
 import type { BackdropImage } from '../../shared/backdrops/Backdrop.tsx'
 import { ArrowRightIcon, CheckIcon } from '../../shared/ui/icons.tsx'
 import {
@@ -21,17 +22,18 @@ import '../../shared/backdrops/backdrops.css'
 import './setup.css'
 
 const wallImages: readonly BackdropImage[] = [
-  'ocean',
-  'lighthouse',
-  'dunes',
-  'mountains',
-  'city',
-  'forest',
+  'night-road',
+  'desert-road',
+  'butte',
+  'mountain-hut',
+  'storm-coast',
+  'snow-forest',
+  'neon-street',
 ]
 
 const wallColumns = Array.from({ length: 7 }, (_, column) => {
   const tiles = [0, 1, 2, 3].map(
-    (row) => wallImages[(column * 5 + row * 3) % wallImages.length] ?? 'ocean',
+    (row) => wallImages[(column * 5 + row * 3) % wallImages.length] ?? 'night-road',
   )
   return [...tiles, ...tiles]
 })
@@ -98,6 +100,7 @@ export const ReadyScreen = ({ name, library }: { name: string; library?: Created
   return (
     <div className="onb onb--ready">
       <Wall />
+      <BackdropCredits images={wallImages} align="end" />
       <header className="onb__header" data-window-top>
         <Logo />
       </header>

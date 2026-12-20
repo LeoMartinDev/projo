@@ -55,7 +55,7 @@ export const AccountStep = ({
   }
 
   return (
-    <StepScreen step="account" image="mountains" title={t('setup.account.display')}>
+    <StepScreen step="account" image="mountain-hut" title={t('setup.account.display')}>
       <form
         className="panel onb__panel rise r2"
         aria-labelledby="setup-account-title"

@@ -12,7 +12,7 @@ export const OutdatedServerScreen = () => {
   if (gate.kind !== 'outdated') return undefined
 
   return (
-    <EntryScreen image="city" title={t('mobile.outdated.title')}>
+    <EntryScreen image="neon-street" title={t('mobile.outdated.title')}>
       <Text style={textStyles.body}>
         {t('mobile.outdated.body', { version: gate.version, minimumVersion: gate.minimumVersion })}
       </Text>

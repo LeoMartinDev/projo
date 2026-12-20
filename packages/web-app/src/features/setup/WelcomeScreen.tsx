@@ -9,7 +9,7 @@ export const WelcomeScreen = ({ onStart }: { onStart: () => void }) => {
   const { t } = useTranslation()
   return (
     <div className="onb">
-      <Backdrop image="dunes" shade="hero" />
+      <Backdrop image="butte" shade="hero" />
       <header className="onb__header" data-window-top>
         <span className="rise">
           <Logo />
