@@ -25,7 +25,7 @@ export const BackdropCredits = ({
   align,
 }: {
   images: readonly BackdropImage[]
-  align: 'start' | 'end'
+  align: 'start' | 'end' | 'center'
 }) => {
   const { t } = useTranslation()
   const [first] = images

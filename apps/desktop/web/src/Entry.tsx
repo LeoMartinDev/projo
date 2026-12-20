@@ -101,7 +101,7 @@ const AddressScreen = ({
       </Field>
       <button
         type="submit"
-        className="button button--primary button--large auth__submit"
+        className="button button--primary button--large tc__submit"
         disabled={busy || url.trim() === ''}
       >
         <Spinner busy={busy} />

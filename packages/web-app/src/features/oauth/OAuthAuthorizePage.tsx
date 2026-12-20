@@ -1,41 +1,28 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { OAuthAuthorizeQuery, OAuthConsentDto } from '@projo/shared/api/oauth'
 
 import { api, request } from '../../shared/api/client.ts'
 import { apiFailure } from '../../shared/api/failure.ts'
-import { Backdrop } from '../../shared/backdrops/Backdrop.tsx'
 import { AlertIcon } from '../../shared/ui/icons.tsx'
+import { TitleCard } from '../../shared/ui/TitleCard.tsx'
 import { ErrorAlert } from '../../shared/ui/states.tsx'
-import { Logo } from '../shell/Logo.tsx'
 import { readAuthorizeQuery } from './authorize-query.ts'
-import '../auth/auth.css'
 import './oauth.css'
-
-const Screen = ({ children }: { children: ReactNode }) => (
-  <div className="auth">
-    <Backdrop image="night-road" shade="split" />
-    <header className="auth__header rise" data-window-top>
-      <Logo />
-    </header>
-    <main className="auth__main">
-      <section className="panel auth__panel oauth rise r2">{children}</section>
-    </main>
-  </div>
-)
 
 const Failed = ({ error }: { error: unknown }) => {
   const { t } = useTranslation()
   return (
     <>
-      <h1 className="auth__title">{t('oauth.failedTitle')}</h1>
       <ErrorAlert error={error} />
-      <Link to="/" className="button button--glass button--large oauth__end">
-        {t('common.home')}
-      </Link>
+      <div className="tc__actions tc__actions--solo">
+        <Link to="/" className="button button--primary button--large tc__submit">
+          {t('common.home')}
+        </Link>
+      </div>
     </>
   )
 }
@@ -58,9 +45,8 @@ const Consent = ({ query, consent }: { query: OAuthAuthorizeQuery; consent: OAut
 
   return (
     <>
-      <h1 className="auth__title">{t('oauth.title', { client: consent.client.name })}</h1>
       {consent.canAuthorize ? (
-        <>
+        <div className="tc__fields">
           <dl className="oauth__details">
             <dt>{t('oauth.redirectHost')}</dt>
             <dd className="oauth__host mono">{consent.client.redirectHost}</dd>
@@ -73,12 +59,12 @@ const Consent = ({ query, consent }: { query: OAuthAuthorizeQuery; consent: OAut
               <span>{t('oauth.loopback')}</span>
             </p>
           ) : undefined}
-        </>
+        </div>
       ) : (
         <ErrorAlert error={apiFailure(403, 'oauth/access_denied', 'access denied')} />
       )}
       {decide.isError ? <ErrorAlert error={decide.error} /> : undefined}
-      <div className="oauth__actions">
+      <div className="tc__actions tc__actions--row oauth__actions">
         {consent.canAuthorize ? (
           <>
             <button
@@ -116,33 +102,56 @@ const Consent = ({ query, consent }: { query: OAuthAuthorizeQuery; consent: OAut
   )
 }
 
-const ConsentLoader = ({ query }: { query: OAuthAuthorizeQuery }) => {
-  const consent = useQuery({
-    queryKey: ['oauth', 'authorize', query],
-    queryFn: () => request(() => api.oauth.authorize.$get({ query })),
-    staleTime: Number.POSITIVE_INFINITY,
-  })
-  if (consent.isError) return <Failed error={consent.error} />
-  if (consent.isPending)
-    return (
-      <div className="oauth__skeleton" aria-busy="true">
-        <span className="skeleton skeleton--line oauth__skeleton-title" />
-        <span className="skeleton skeleton--line" />
-        <span className="skeleton skeleton--line" />
-      </div>
-    )
-  return <Consent query={query} consent={consent.data} />
+export const OAuthAuthorizePage = () => {
+  const { t } = useTranslation()
+  const [query] = useState(() => readAuthorizeQuery(window.location.search))
+
+  // The consent's title names the client, known only once the query resolves:
+  // the loader owns the title card and fills it in.
+  return <OAuthScreen query={query} failedTitle={t('oauth.failedTitle')} />
 }
 
-export const OAuthAuthorizePage = () => {
-  const [query] = useState(() => readAuthorizeQuery(window.location.search))
+const OAuthScreen = ({
+  query,
+  failedTitle,
+}: {
+  query: OAuthAuthorizeQuery | undefined
+  failedTitle: string
+}) => {
+  const { t } = useTranslation()
+  const consent = useQuery({
+    queryKey: ['oauth', 'authorize', query],
+    queryFn: () =>
+      query === undefined
+        ? Promise.reject(apiFailure(400, 'oauth/invalid_request', 'invalid authorization request'))
+        : request(() => api.oauth.authorize.$get({ query })),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+    enabled: query !== undefined,
+  })
+
+  const title =
+    query === undefined
+      ? failedTitle
+      : consent.data === undefined
+        ? t('oauth.title', { client: '…' })
+        : t('oauth.title', { client: consent.data.client.name })
+
   return (
-    <Screen>
+    <TitleCard image="night-road" title={title} wide scrollable>
       {query === undefined ? (
         <Failed error={apiFailure(400, 'oauth/invalid_request', 'invalid authorization request')} />
+      ) : consent.isError ? (
+        <Failed error={consent.error} />
+      ) : consent.isPending ? (
+        <div className="oauth__skeleton" aria-busy="true">
+          <span className="skeleton skeleton--line oauth__skeleton-title" />
+          <span className="skeleton skeleton--line" />
+          <span className="skeleton skeleton--line" />
+        </div>
       ) : (
-        <ConsentLoader query={query} />
+        <Consent query={query} consent={consent.data} />
       )}
-    </Screen>
+    </TitleCard>
   )
 }

@@ -74,19 +74,13 @@ test('first launch: wizard, library from the folder explorer, TMDB key, titles w
       page.getByRole('heading', { name: tr(fr.setup.ready.title, { name: admin.username }) }),
     ).toBeVisible()
     await expect(page.getByRole('region', { name: fr.setup.ready.scan })).toBeVisible()
+    // One photo (the neon street), not the old mosaic: a single credit link.
     const credits = page.locator('.backdrop__credits')
-    await expect(credits).toContainText(fr.common.photos)
-    await expect(credits.getByRole('link')).toHaveCount(7)
-    for (const image of [
-      'night-road',
-      'desert-road',
-      'butte',
-      'mountain-hut',
-      'storm-coast',
-      'snow-forest',
-      'neon-street',
-    ])
-      await expect(page.locator(`.wall__tile.backdrop__image--${image}`).first()).toBeVisible()
+    await expect(credits).toContainText(fr.common.photo)
+    await expect(credits.getByRole('link')).toHaveCount(1)
+    await expect(
+      page.getByRole('link', { name: `${fr.common.photo} PattayaPatrol · CC BY-SA 4.0` }),
+    ).toBeVisible()
     await page.getByRole('link', { name: fr.setup.ready.admin }).click()
   })
 

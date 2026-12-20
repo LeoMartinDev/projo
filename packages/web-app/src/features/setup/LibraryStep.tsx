@@ -4,8 +4,10 @@ import { useTranslation } from 'react-i18next'
 
 import { api, request } from '../../shared/api/client.ts'
 import { currentLocale } from '../../shared/i18n/index.ts'
-import { Checkrow, Field } from '../../shared/ui/controls.tsx'
-import { ArrowRightIcon, FolderIcon } from '../../shared/ui/icons.tsx'
+import { Checkrow } from '../../shared/ui/controls.tsx'
+import { FolderIcon } from '../../shared/ui/icons.tsx'
+import { TitleCardScroll } from '../../shared/ui/TitleCardScroll.tsx'
+import { TitleField } from '../../shared/ui/TitleField.tsx'
 import { ErrorAlert } from '../../shared/ui/states.tsx'
 import { FolderBrowser } from '../admin/FolderBrowser.tsx'
 import { nameFromFolder, parentOf } from '../admin/folder-paths.ts'
@@ -16,7 +18,13 @@ export type CreatedLibrary = { id: string; requestedAt: string }
 
 type Folder = { path: string; checked: boolean }
 
-export const LibraryStep = ({ onDone }: { onDone: (library?: CreatedLibrary) => void }) => {
+export const LibraryStep = ({
+  onDone,
+  transitionKey,
+}: {
+  onDone: (library?: CreatedLibrary) => void
+  transitionKey?: string
+}) => {
   const { t } = useTranslation()
   const locale = currentLocale()
   const queryClient = useQueryClient()
@@ -58,33 +66,56 @@ export const LibraryStep = ({ onDone }: { onDone: (library?: CreatedLibrary) => 
     setFolders(folders.map((folder) => (folder.path === path ? { ...folder, checked } : folder)))
 
   return (
-    <StepScreen step="library" image="storm-coast" title={t('setup.library.display')}>
+    <StepScreen
+      step="library"
+      image="storm-coast"
+      title={t('setup.library.display')}
+      eyebrow={t('setup.library.title')}
+      scrollable
+      {...(transitionKey === undefined ? {} : { transitionKey })}
+    >
       <form
-        className="panel onb__panel onb__panel--wide rise r2"
+        className="tc__fields"
         aria-labelledby="setup-library-title"
         onSubmit={submit}
         noValidate
       >
-        <h2 id="setup-library-title" className="onb__panel-title">
+        <h2 id="setup-library-title" className="visually-hidden">
           {t('setup.library.title')}
         </h2>
         {create.isError ? <ErrorAlert error={create.error} /> : undefined}
 
-        <Field id="setup-library-name" label={t('admin.form.name')}>
-          <input
-            id="setup-library-name"
-            className="field__input"
-            maxLength={100}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Field>
+        <TitleCardScroll>
+          <TitleField id="setup-library-name" label={t('admin.form.name')}>
+            <input
+              id="setup-library-name"
+              className="field__input"
+              maxLength={100}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </TitleField>
 
-        <div className="onb__folders">
-          <div className="onb__folders-head">
-            <span id="setup-folders" className="onb__label">
+          <div className="tc__field">
+            <span id="setup-folders" className="tc__field-label">
               {t('admin.form.folders')}
             </span>
+            {folders.length > 0 ? (
+              <ul className="well tc__folder-list" aria-labelledby="setup-folders">
+                {folders.map((folder) => (
+                  <li key={folder.path}>
+                    <Checkrow
+                      checked={folder.checked}
+                      onChange={(checked) => toggle(folder.path, checked)}
+                    >
+                      <span className="checkrow__label mono tc__path">
+                        <bdi>{folder.path}</bdi>
+                      </span>
+                    </Checkrow>
+                  </li>
+                ))}
+              </ul>
+            ) : undefined}
             <button
               type="button"
               className="button button--glass button--small"
@@ -94,38 +125,19 @@ export const LibraryStep = ({ onDone }: { onDone: (library?: CreatedLibrary) => 
               {t('setup.library.browse')}
             </button>
           </div>
-          {folders.length > 0 ? (
-            <ul className="well onb__folder-list" aria-labelledby="setup-folders">
-              {folders.map((folder) => (
-                <li key={folder.path}>
-                  <Checkrow
-                    checked={folder.checked}
-                    onChange={(checked) => toggle(folder.path, checked)}
-                  >
-                    <span className="checkrow__label mono onb__path">
-                      <bdi>{folder.path}</bdi>
-                    </span>
-                  </Checkrow>
-                </li>
-              ))}
-            </ul>
-          ) : undefined}
-        </div>
+        </TitleCardScroll>
 
-        <div className="onb__actions">
-          <button type="button" className="button" onClick={() => onDone()}>
+        <div className="tc__foot">
+          <button type="button" className="tc__link" onClick={() => onDone()}>
             {t('setup.library.later')}
           </button>
           <button
             type="submit"
-            className="button button--primary"
+            className="button button--primary tc__submit"
             disabled={!ready || create.isPending}
           >
             {create.isPending ? <span className="spinner" aria-hidden="true" /> : undefined}
             {t('setup.library.submit')}
-            <span className="button__arrow" aria-hidden="true">
-              <ArrowRightIcon size={17} />
-            </span>
           </button>
         </div>
       </form>
