@@ -285,3 +285,93 @@ test('admin sessions: the playback shows up on the overview, "Arrêter" stops it
   await expect(row).toHaveCount(0)
   await adminContext.close()
 })
+
+test('player chrome: an open menu hides the tooltip of its button', async ({
+  page,
+  adminRequest,
+  playbackLibrary,
+}) => {
+  await signInMember(page, adminRequest, 'Uma')
+  await openPlayer(page, playbackLibrary.seriesEpisode1.itemId)
+
+  const opener = page.getByRole('button', { name: fr.player.menu.title, exact: true })
+  await wakePlayer(page)
+  await opener.click()
+  await expect(page.getByRole('dialog', { name: fr.player.menu.title })).toBeVisible()
+  await opener.hover()
+
+  await expect(opener.locator('.player__tip')).toHaveCSS('opacity', '0')
+})
+
+test('player chrome: subtitle controls share their edges on desktop and phone', async ({
+  page,
+  adminRequest,
+  playbackLibrary,
+}) => {
+  await signInMember(page, adminRequest, 'Vera')
+  await openPlayer(page, playbackLibrary.seriesEpisode1.itemId)
+  await openLanguagesMenu(page, 'subtitles')
+
+  const size = page.locator('.p-menu-seg')
+  const delay = page.locator('.p-menu-stepper-wrap')
+  const edgeDifferences = async () => {
+    const sizeBox = (await size.boundingBox()) ?? undefined
+    const delayBox = (await delay.boundingBox()) ?? undefined
+    if (sizeBox === undefined || delayBox === undefined)
+      throw new Error('subtitle controls have no layout box')
+    return {
+      left: Math.abs(sizeBox.x - delayBox.x),
+      right: Math.abs(sizeBox.x + sizeBox.width - delayBox.x - delayBox.width),
+    }
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 844 },
+  ]) {
+    await page.setViewportSize(viewport)
+    await expect(size).toBeVisible()
+    await expect(delay).toBeVisible()
+    await expect.poll(async () => (await edgeDifferences()).left).toBeLessThanOrEqual(1)
+    await expect.poll(async () => (await edgeDifferences()).right).toBeLessThanOrEqual(1)
+  }
+})
+
+test('player chrome: chapters uses a timeline glyph and episodes keeps its list', async ({
+  page,
+  adminRequest,
+  playbackLibrary,
+}) => {
+  await signInMember(page, adminRequest, 'Wren')
+  await openPlayer(page, playbackLibrary.seriesEpisode1.itemId)
+  await wakePlayer(page)
+
+  const chapters = await page
+    .getByRole('button', { name: fr.player.menu.chapters, exact: true })
+    .locator('svg')
+    .innerHTML()
+  const episodes = await page
+    .getByRole('button', { name: fr.player.episodes, exact: true })
+    .locator('svg')
+    .innerHTML()
+
+  expect(chapters).toContain('M3 12h18')
+  expect(chapters).toContain('M12 4v16')
+  expect(episodes).toContain('M4 6h16M4 12h16M4 18h10')
+})
+
+test('player chrome: menu glass uses the darker readable material', async ({
+  page,
+  adminRequest,
+  playbackLibrary,
+}) => {
+  await signInMember(page, adminRequest, 'Xavier')
+  await openPlayer(page, playbackLibrary.quality.itemId)
+  await wakePlayer(page)
+  await page.getByRole('button', { name: fr.player.menu.settings, exact: true }).click()
+
+  await expect(page.getByRole('dialog', { name: fr.player.menu.settings })).toHaveCSS(
+    'background-color',
+    'rgba(22, 22, 26, 0.7)',
+  )
+})

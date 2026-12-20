@@ -648,7 +648,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .player__control:hover:not(:disabled) .player__tip {
+  .player:not(.player--menu-open) .player__control:hover:not(:disabled) .player__tip {
     opacity: 1;
   }
 
@@ -1494,10 +1494,11 @@
   white-space: nowrap;
 }
 
-/* The segmented control: 36px, four 44px cells, the selected one solid white. */
+/* Text size and delay share a 186px column: four 44px cells, 36px high. */
 .p-menu-seg {
   display: flex;
   flex: 0 0 auto;
+  width: 186px;
   height: 36px;
   padding: 2px;
   gap: 2px;
@@ -1557,6 +1558,8 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
+  justify-content: space-between;
+  width: 186px;
   gap: 8px;
 }
 
