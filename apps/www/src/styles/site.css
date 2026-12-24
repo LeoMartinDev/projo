@@ -1575,6 +1575,21 @@ h2 {
   color: var(--color-text-strong);
 }
 
+.footer__credit {
+  flex-basis: 100%;
+  max-width: 760px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.footer__credit a {
+  color: var(--color-text-soft);
+}
+
+.footer__credit a:hover {
+  color: var(--color-text-strong);
+}
+
 /* ── Phone menu: a modal dialog holding the app's .panel ────────────────── */
 
 .site-menu {

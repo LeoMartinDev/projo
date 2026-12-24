@@ -61,6 +61,36 @@ test('every page renders in every language, with no placeholder left', () => {
     }
 })
 
+test('the TMDB card shows the Caminandes still with cohesive demo labels', () => {
+  const source =
+    'https://commons.wikimedia.org/wiki/File:Blender_Foundation_-_Caminandes_-_Episode_3_-_Llamigos_-_Koro_and_Oti_share_more_food_to_eat_at_night.png'
+  const expected = {
+    en: {
+      genres: ['Animation', 'Comedy', 'Family'],
+      credit: 'Resized, cropped and veiled in the card.',
+    },
+    fr: {
+      genres: ['Animation', 'Comédie', 'Famille'],
+      credit: 'Redimensionné, recadré et voilé dans la carte.',
+    },
+  } as const
+  for (const locale of locales) {
+    const html = renderTemplate(template('home.html'), pageContext(locale, pages[0], site))
+    const card = html.match(/<article class="card card--tmdb">[\s\S]*?<\/article>/)?.[0] ?? ''
+    expect(card).toContain('/generated/photos/caminandesNight.w640.webp 640w')
+    expect(card).toContain('/generated/photos/caminandesNight.w1280.webp 1280w')
+    expect(card).toContain('Caminandes - Llamigos (2016).mkv')
+    expect(card).toContain('<strong>Caminandes: Llamigos</strong><span>2016</span>')
+    for (const genre of expected[locale].genres) expect(card).toContain(`>${genre}</span`)
+    expect(card).not.toMatch(/Lantern Wind|Le Vent des lanternes|Kaze|S1 [EÉ]7|Fantasy|Fantastique/)
+    expect(html).toContain(`href="${source}"`)
+    expect(html).toContain('href="https://www.blender.org/"')
+    expect(html).toContain('href="https://www.caminandes.com/"')
+    expect(html).toContain('href="https://creativecommons.org/licenses/by/4.0/"')
+    expect(html).toContain(expected[locale].credit)
+  }
+})
+
 test('a missing text is an error, not an empty string', () => {
   expect(() => renderTemplate('{{ t.nope }}', pageContext('en', pages[0], site))).toThrow('t.nope')
 })
