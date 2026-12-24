@@ -24,7 +24,11 @@ export const photos = {
     widths: [640, 960, 1280],
     quality: 78,
   },
-  lanternes: { source: sample('lanternes'), widths: [640, 960, 1280], quality: 78 },
+  caminandesNight: {
+    source: websiteAsset('caminandes-llamigos-night'),
+    widths: [640, 960, 1280],
+    quality: 78,
+  },
   lanternesAtelier: { source: sample('lanternes-atelier'), widths: ladder, quality: 78 },
   privateCinema: {
     source: websiteAsset('private-cinema-natural-v1'),

@@ -364,8 +364,8 @@
               <div class="card__photo" aria-hidden="true">
                 <img
                   class="photo"
-                  src="{{ photo.lanternes.src }}"
-                  srcset="{{ photo.lanternes.srcset }}"
+                  src="{{ photo.caminandesNight.src }}"
+                  srcset="{{ photo.caminandesNight.srcset }}"
                   sizes="(max-width: 640px) 360px, 720px"
                   alt=""
                   loading="lazy"
@@ -374,7 +374,7 @@
               </div>
               <div class="card__visual" aria-hidden="true">
                 <div class="ui ui--stack glass glass--dim">
-                  <span class="ui__file">[Kumo] Kaze no Tourou - 07 [1080p].mkv</span>
+                  <span class="ui__file">{{ t.home.tmdb.file }}</span>
                   <span class="ui__match">
                     <svg
                       width="14"
@@ -389,11 +389,11 @@
                       <path d="M5 12h14" />
                       <path d="m13 6 6 6-6 6" />
                     </svg>
-                    <strong>{{ t.home.show }}</strong><span>2025</span>
+                    <strong>{{ t.home.tmdb.match }}</strong><span>{{ t.home.tmdb.year }}</span>
                   </span>
                   <span class="ui__chips"
                     ><span>{{ t.home.tmdb.genre }}</span><span>{{ t.home.tmdb.genre2 }}</span
-                    ><span>{{ t.home.tmdb.episode }}</span></span
+                    ><span>{{ t.home.tmdb.genre3 }}</span></span
                   >
                 </div>
               </div>
@@ -954,6 +954,7 @@ services:
           >{{ switch.name }}</a
         >
       </nav>
+      <p class="footer__credit">{{ t.home.credit }}</p>
     </footer>
 
     <dialog class="site-menu" data-menu aria-label="{{ t.nav.menu }}">

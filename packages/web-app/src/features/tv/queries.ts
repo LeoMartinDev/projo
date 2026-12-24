@@ -21,7 +21,7 @@ export const tvQueryKey = ['catalog', 'tv'] as const
  */
 export const tvChannelsQuery = queryOptions({
   queryKey: ['catalog', 'tv', 'channels'],
-  queryFn: () => request(() => api.tv.channels.$get()),
+  queryFn: (): Promise<TvChannelsResponse> => request(() => api.tv.channels.$get()),
   staleTime: 5 * 60_000,
 })
 

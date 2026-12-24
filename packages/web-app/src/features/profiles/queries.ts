@@ -1,13 +1,18 @@
 import { queryOptions, useMutation, useQueryClient } from '@tanstack/react-query'
 
-import type { CreateProfileBody, ProfileDto, UpdateProfileBody } from '@projo/shared/api/profiles'
+import type {
+  CreateProfileBody,
+  ProfileDto,
+  ProfilesResponse,
+  UpdateProfileBody,
+} from '@projo/shared/api/profiles'
 
 import { api, request } from '../../shared/api/client.ts'
 import { profileSelected, profileUpdated, sessionQuery } from '../../shared/session/session.ts'
 
 export const profilesQuery = queryOptions({
   queryKey: ['profiles'],
-  queryFn: () => request(() => api.profiles.$get()),
+  queryFn: (): Promise<ProfilesResponse> => request(() => api.profiles.$get()),
 })
 
 const useRefreshProfiles = () => {

@@ -247,7 +247,7 @@ export const SeriesDetail = ({
   const watchlist = useWatchlistToggle()
   const watched = useWatchedToggle()
   const seasons = useQuery(childrenQuery(series.id))
-  const seasonItems = (seasons.data?.items ?? []).toSorted(bySeason)
+  const seasonItems: ItemSummaryDto[] = (seasons.data?.items ?? []).toSorted(bySeason)
   const play = series.play
   // Without a season in the address, the page opens on the season of the play target, then stays
   // there: marking episodes watched moves that target, and the list must not jump to another

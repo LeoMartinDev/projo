@@ -66,9 +66,12 @@ export const fr = {
     tmdb: {
       title: 'Identification TMDB',
       text: 'Affiches, résumés et casting. Une correction manuelle est conservée aux scans suivants.',
+      file: 'Caminandes - Llamigos (2016).mkv',
+      match: 'Caminandes: Llamigos',
+      year: '2016',
       genre: 'Animation',
-      genre2: 'Fantastique',
-      episode: 'S1 É7',
+      genre2: 'Comédie',
+      genre3: 'Famille',
     },
     playback: {
       title: 'Lecture dans le navigateur',
@@ -153,6 +156,8 @@ export const fr = {
     },
     footer: 'Open source et auto-hébergé. Les contributions sont bienvenues.',
     links: 'Liens',
+    credit:
+      '<em>Caminandes: Llamigos</em>, photogramme « Koro and Oti share more food to eat at night » : <a href="https://commons.wikimedia.org/wiki/File:Blender_Foundation_-_Caminandes_-_Episode_3_-_Llamigos_-_Koro_and_Oti_share_more_food_to_eat_at_night.png">Wikimedia Commons</a>, <a href="https://www.blender.org/">Blender Foundation</a> / <a href="https://www.caminandes.com/">caminandes.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Redimensionné, recadré et voilé dans la carte.',
   },
   download: {
     title: 'Télécharger',
@@ -413,9 +418,12 @@ export const en: Messages = {
     tmdb: {
       title: 'TMDB identification',
       text: 'Posters, overviews and cast. A manual fix is kept on later scans.',
+      file: 'Caminandes - Llamigos (2016).mkv',
+      match: 'Caminandes: Llamigos',
+      year: '2016',
       genre: 'Animation',
-      genre2: 'Fantasy',
-      episode: 'S1 E7',
+      genre2: 'Comedy',
+      genre3: 'Family',
     },
     playback: {
       title: 'Plays in the browser',
@@ -500,6 +508,8 @@ export const en: Messages = {
     },
     footer: 'Open source and self-hosted. Contributions are welcome.',
     links: 'Links',
+    credit:
+      '<em>Caminandes: Llamigos</em> still “Koro and Oti share more food to eat at night”: <a href="https://commons.wikimedia.org/wiki/File:Blender_Foundation_-_Caminandes_-_Episode_3_-_Llamigos_-_Koro_and_Oti_share_more_food_to_eat_at_night.png">Wikimedia Commons</a>, <a href="https://www.blender.org/">Blender Foundation</a> / <a href="https://www.caminandes.com/">caminandes.com</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Resized, cropped and veiled in the card.',
   },
   download: {
     title: 'Download',

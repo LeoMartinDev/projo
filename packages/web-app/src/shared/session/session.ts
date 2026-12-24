@@ -15,7 +15,7 @@ export type SessionState = { status: 'anonymous' } | { status: 'signed_in'; me: 
 
 export const setupStatusQuery = queryOptions({
   queryKey: ['setup-status'],
-  queryFn: () => request(() => api.setup.status.$get()),
+  queryFn: (): Promise<SetupStatusResponse> => request(() => api.setup.status.$get()),
   staleTime: Number.POSITIVE_INFINITY,
 })
 
